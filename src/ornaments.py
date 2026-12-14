@@ -27,11 +27,11 @@ def stone(model, name, center, scale, basis=IDENTITY, tint="8b69d0", count=10):
 
 def pin(model: Sculpture):
     model.group = "Pearl knot"
-    angle = np.radians(50)
+    angle = np.radians(53)
     basis = np.array([[cos(angle), 0, -sin(angle)], [0, 1, 0], [sin(angle), 0, cos(angle)]])
-    center = np.array([271, 489, -54])
+    center = np.array([276, 497, -55])
     model.sphere(
-        "Barrette", center - basis[2] * 25, (62, 54, 26), "887699", Finish.ENAMEL, basis=basis, n=48, m=27
+        "Barrette", center - basis[2] * 31, (62, 54, 35), "887699", Finish.ENAMEL, basis=basis, n=48, m=27
     )
     model.sphere(
         "Knot ground", center - basis[2] * 5, (63, 57, 12), "554068", Finish.SILVER, basis=basis, n=48, m=25
@@ -118,11 +118,11 @@ def tassel(model: Sculpture, anchor, basis):
         "Ribbon loop",
         [
             (9, 200, -10, 3.3),
-            (16, 225, -29, 4),
-            (28, 254, -50, 3.8),
-            (31, 268, -46, 4),
-            (28, 273, -28, 3.5),
-            (14, 267, -11, 3),
+            (16, 225, -25, 4),
+            (26, 249, -37, 3.8),
+            (30, 259, -33, 4),
+            (27, 265, -23, 3.5),
+            (15, 260, -11, 3),
         ],
         "f8f4ff",
         Finish.SILK,

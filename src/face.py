@@ -30,15 +30,15 @@ SECTIONS = [
     (605, 175, 196, -164),
     (630, 165, 198, -148),
     (654, 153, 206, -122),
-    (680, 141, 212, -95),
-    (698, 133, 211.5, -71),
-    (711, 125, 207.5, -52),
-    (723, 113.2, 202.5, -32),
-    (740, 90, 196, 2),
-    (755, 64.4, 187, 39),
-    (769, 39.5, 179.5, 96),
-    (778, 22.5, 175, 127),
-    (783, 11.7, 171.5, 144),
+    (680, 141, 207, -95),
+    (698, 133, 201, -71),
+    (711, 125, 195.5, -52),
+    (723, 113.2, 190.0, -32),
+    (740, 90, 184.5, 2),
+    (755, 64.4, 180, 39),
+    (769, 39.5, 176, 96),
+    (778, 22.5, 172.0, 127),
+    (783, 11.7, 169, 144),
     (785.4, 4.8, 166.5, 154.5),
     (786, 0.025, 161.04, 160.96),
 ]
@@ -46,35 +46,53 @@ SECTIONS = [
 
 def relief(x, y):
     X = abs(x)
-    socket = -25 * bell(X, 84, 61) * bell(y, 607, 46)
-    socket -= 8.6 * bell(X, 71, 49) * bell(y, 628, 26)
-    # Level the socket across the pupil so it stays upright in three-quarter views.
-    socket += 0.44 * (y - 595) * bell(y, 588, 28) * bell(X, 86, 55)
-    socket *= smooth(0, 40, X)
     cheek = 7 * bell(X, 95, 56) * bell(y, 682, 52)
+    bridge_width = 27.5 + 22 * smooth(661, 694, y)
     nose = (
-        bell(x, 0, 27)
+        bell(x, 0, bridge_width)
         * profile(
             [
                 (540, 0),
                 (605, 2),
-                (623, 5),
-                (640, 10.8),
-                (652, 21.5),
-                (660, 30),
-                (663, 31),
-                (668, 28),
-                (682, 17),
-                (698, 6),
-                (713, 2.4),
-                (723, 0),
+                (622, 4.4),
+                (637, 7.1),
+                (646, 12.2),
+                (655, 23.2),
+                (662, 32.9),
+                (665, 34.6),
+                (670, 33.1),
+                (679, 26.8),
+                (691, 20.4),
+                (702, 15.0),
+                (715, 8.1),
+                (730, 2.0),
+                (755, 0),
             ],
             y,
         )[..., 0]
     )
-    lips = bell(x, 0, 13.4) * (5.6 * bell(y, 717, 19) + 1.15 * bell(y, 716, 5))
-    lips += bell(x, 0, 25) * (1.3 * bell(y, 733, 5.5) - 1.7 * bell(y, 726, 4.9))
-    return socket + cheek + nose + lips
+    # Keep the lip line small, with a broader transition into the lower cheek.
+    lips = (
+        0.5
+        * (bell(x, 0, 18) + bell(x, 0, 44))
+        * profile(
+            [
+                (665, 0),
+                (688, 0.4),
+                (701, 5.0),
+                (708, 9.3),
+                (714, 13.5),
+                (719, 12.8),
+                (726, 10.9),
+                (733, 12.4),
+                (740, 9.6),
+                (753, 3.7),
+                (769, 0),
+            ],
+            y,
+        )[..., 0]
+    )
+    return cheek + nose + lips
 
 
 def contour(front, back, c, y):
@@ -85,10 +103,40 @@ def contour(front, back, c, y):
     return (front + back) * 0.5 + (front - back) * 0.5 * shape
 
 
+def brow_depth(x):
+    return 183 - 0.48 * (x - 47) - 0.0025 * (x - 47) ** 2
+
+
+def surface_depth(x, y, c, front, back):
+    z = contour(front, back, c, y)
+    X = abs(x)
+    # A broad iris plane blends into the bridge and the steeper turn at the temple.
+    orbit = profile(
+        [
+            (12, 193),
+            (35, 190),
+            (50, 179),
+            (65, 164.4),
+            (80, 157.6),
+            (100, 149.1),
+            (124, 140.3),
+            (136, 133.1),
+            (146, 122),
+            (155, 106.5),
+            (168, 79),
+        ],
+        X,
+    )[..., 0] - 0.08 * (y - 600)
+    lid = eye_height(X, upper(X), np.sign(x)) - y
+    orbit += (brow_depth(X) - orbit) * smooth(-0.5, 23 - 14 * smooth(80, 120, X), lid)
+    blend = smooth(11, 49, X) * smooth(168, 153, X) * smooth(498, 554, y) * smooth(674, 629, y)
+    return z + (orbit - z) * blend * smooth(0.04, 0.47, c) + relief(x, y) * smooth(0.04, 0.5, c)
+
+
 def skin_depth(x, y):
     w, front, back = np.moveaxis(profile(SECTIONS, y), -1, 0)
     c = sqrt(np.maximum(0, 1 - (x / w) ** 2))
-    return contour(front, back, c, y) + relief(x, y) * smooth(0.04, 0.5, c)
+    return surface_depth(x, y, c, front, back)
 
 
 def head(model: Sculpture):
@@ -109,7 +157,7 @@ def head(model: Sculpture):
     w, front, back = np.moveaxis(profile(SECTIONS, y), -1, 0)
     x = w * sin(a)
     c = cos(a)
-    z = contour(front, back, c, y) + relief(x, y) * smooth(0.04, 0.5, c)
+    z = surface_depth(x, y, c, front, back)
     X = abs(x)
     blush = bell(X, 106, 52) * bell(y, 645, 28)
     flush = bell(X, 92, 78) * bell(y, 644, 55)
@@ -131,19 +179,21 @@ def head(model: Sculpture):
     line(
         "Upper lip",
         [
-            (-14.4, 715.6, 0.1),
-            (-10.6, 715.9, 1.27),
-            (-8.0, 715.3, 0.86),
-            (-4.6, 714.7, 0.31),
-            (0, 714.6, 0.17),
-            (5.4, 714.9, 0.29),
-            (8.5, 715.9, 0.94),
-            (11.2, 716.5, 1.15),
-            (14.4, 716.4, 0.13),
+            (-24.5, 719.7, 0.05),
+            (-15.5, 719.8, 0.64),
+            (-10.4, 719.8, 1.06),
+            (-7.8, 719.5, 0.76),
+            (-4.6, 719.1, 0.16),
+            (0, 719, 0.09),
+            (5.4, 719.1, 0.13),
+            (8.5, 719.7, 0.74),
+            (11.2, 720.0, 1.09),
+            (15.5, 720.2, 0.66),
+            (24.5, 720.2, 0.07),
         ],
-        "824956",
+        "9e5866",
     )
-    line("Lower lip glint", [(-4, 721, 0.1), (0, 721, 0.65), (5, 721, 0.1)], "fffaf7")
+    line("Lower lip glint", [(-4, 724, 0.1), (0, 724, 0.65), (5, 724, 0.1)], "fffaf7")
 
     for side, name in [(1, "L"), (-1, "R")]:
         eye(model, side, name)
@@ -168,9 +218,9 @@ def lower(x):
             (INNER_CORNER, upper(INNER_CORNER)),
             (54, 608),
             (62, 618.8),
-            (71, 624.1),
-            (90, 625.8),
-            (106, 626.5),
+            (71, 625.1),
+            (90, 627.9),
+            (106, 627.9),
             (119, 625.5),
             (130, 621.7),
             (140, 613),
@@ -192,8 +242,8 @@ def lens(x, y, side):
     u = np.clip((x - INNER_CORNER) / (OUTER_CORNER - INNER_CORNER), 0, 1)
     top = upper(x)
     v = (y - top) / np.maximum(1, lower(x) - top)
-    bulge = 0.8 + 8.7 * np.clip(4 * v * (1 - v), 0, 1) ** 0.83
-    return skin_depth(x, eye_height(x, y, side)) + 0.66 + bulge * sin(pi * u) ** 0.98
+    bulge = 1.1 + 2.8 * np.clip(4 * v * (1 - v), 0, 1)
+    return skin_depth(side * x, eye_height(x, y, side)) + 0.66 + bulge * sin(pi * u) ** 0.98
 
 
 def eye_color(x, y, side):
@@ -262,7 +312,7 @@ def eyelids(model: Sculpture, side: int, name: str):
         pts = []
         for X, Y, radius in keys:
             y = eye_height(X, Y, side)
-            h = lens(X, Y, side) if follow else skin_depth(X, y)
+            h = lens(X, Y, side) if follow else skin_depth(side * X, y)
             pts.append([side * X, y, h + depth, radius])
         model.stroke(f"{label} · {name}", pts, color, steps=4)
 
@@ -284,8 +334,11 @@ def eyelids(model: Sculpture, side: int, name: str):
     yy = upper(xx) - (width + 0.10) * (1 - t)
     corner = np.minimum(xx, OUTER_CORNER)
     tail = xx - corner
-    d = lens(corner, yy, side) - (0.05 + 0.013 * tail) * tail
-    d += smooth(0, 7, width) * (1.4 * sin(pi * t) + 0.9 * (1 - t))
+    rim = lens(corner, upper(corner), side)
+    crest = brow_depth(corner) + 0.6
+    d = rim + (crest - rim) * (1 - t)
+    d -= (0.55 + 0.021 * tail) * tail
+    d += smooth(0, 12, width) * (1.2 * sin(pi * t) + 0.7 * (1 - t))
     c = mix("271527", "67364c", 0.44 * bell(t, 0.4, 0.38))
     c = mix(c, "794858", 0.73 * smooth(138, 174, xx))
     c = mix(c, "18071b", 0.8 * smooth(0.60, 0.99, t))
@@ -328,14 +381,14 @@ def eyelids(model: Sculpture, side: int, name: str):
     accent("Inner lash", [(47, 592.1, 0.09), (57, 585.5, 1.0), (68, 581.5, 0.1)], "764359", 0.85, True)
     accent(
         "Lower lid outer",
-        [(117.9, 626, 0.08), (114, 625.8, 1.0), (111, 626.1, 1.21), (104, 626.5, 0.06)],
+        [(117.9, 626.4, 0.08), (114, 626.7, 1.0), (111, 627.1, 1.21), (104, 627.9, 0.06)],
         "61425e",
         0.43,
         True,
     )
     accent(
         "Lower lid inner",
-        [(83, 625.4, 0.06), (76, 624.9, 0.95), (72, 624.1, 1.15), (67, 622.4, 0.06)],
+        [(83, 627.3, 0.06), (76, 626.3, 0.95), (72, 625.1, 1.15), (67, 622.9, 0.06)],
         "6d4a67",
         0.43,
         True,
@@ -411,15 +464,15 @@ def ears(model: Sculpture):
     sections = [
         (137, 613, 640, 26),
         (166, 595, 662, 10),
-        (193, 598, 670, -1),
-        (225, 593, 669, -18),
-        (249, 588, 663, -46),
-        (276, 585.5, 650, -86),
-        (307, 588, 635, -122),
-        (337, 596, 619, -148),
-        (351, 600, 611, -161),
-        (355, 602, 607, -165),
-        (356, 604.5, 604.7, -166),
+        (193, 596, 667, -1),
+        (225, 591, 664, -18),
+        (249, 585, 660, -46),
+        (276, 583.5, 648, -86),
+        (307, 585, 632, -122),
+        (337, 593.5, 617, -148),
+        (351, 598, 609, -161),
+        (355, 600, 605, -165),
+        (356, 602.5, 602.7, -166),
     ]
     x = np.unique(np.r_[np.linspace(137, 356, 112), [s[0] for s in sections]])[:, None]
     top, bottom, depth = np.moveaxis(profile(sections, x), -1, 0)
@@ -444,7 +497,7 @@ def ears(model: Sculpture):
     paint = mix(paint, "fff3ea", smooth(edge, edge - 0.05, v) * smooth(0, 2, t) * smooth(9, 5, t))
 
     for side, name in [(1, "L"), (-1, "R")]:
-        lift = side * (8.5 + 5.8 * smooth(200, 356, x))
+        lift = side * (9.3 + 7.9 * smooth(200, 356, x))
         model.surface(
             f"Auricle · {name}", xyz(side * x, y - lift, z), paint, Finish.SKIN, loop=True, reverse=side > 0
         )
