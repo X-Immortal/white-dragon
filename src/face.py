@@ -48,6 +48,8 @@ def relief(x, y):
     X = abs(x)
     socket = -25 * bell(X, 84, 61) * bell(y, 607, 46)
     socket -= 8.6 * bell(X, 71, 49) * bell(y, 628, 26)
+    # Level the socket across the pupil so it stays upright in three-quarter views.
+    socket += 0.44 * (y - 595) * bell(y, 588, 28) * bell(X, 86, 55)
     socket *= smooth(0, 40, X)
     cheek = 7 * bell(X, 95, 56) * bell(y, 682, 52)
     nose = (
@@ -149,86 +151,83 @@ def head(model: Sculpture):
     ears(model)
 
 
+INNER_CORNER = 50
+OUTER_CORNER = 155
+# Stop just inside the corners to keep the end quads open.
+EYE_SPAN = np.linspace(INNER_CORNER + 0.03, OUTER_CORNER - 0.03, 182)
+
+
 def upper(x):
-    return profile(
-        [
-            (50, 595),
-            (63, 589),
-            (78, 583.1),
-            (98, 580.9),
-            (119, 581.5),
-            (135, 583),
-            (145, 584.8),
-            (149, 587),
-        ],
-        x,
-    )[..., 0]
+    # The lash follows the same arch as the opening, then lifts at the outer corner.
+    return 578 + 0.00415 * (x - 114) ** 2 - 0.0096 * np.maximum(x - 137, 0) ** 2
 
 
 def lower(x):
     return profile(
         [
-            (50, 595),
+            (INNER_CORNER, upper(INNER_CORNER)),
             (54, 608),
-            (63, 619),
-            (71, 623.8),
-            (90, 625.5),
-            (104, 626.3),
-            (114, 625),
-            (123, 618),
-            (136, 604.4),
-            (144, 596),
-            (149, 587),
+            (62, 618.8),
+            (71, 624.1),
+            (90, 625.8),
+            (106, 626.5),
+            (119, 625.5),
+            (130, 621.7),
+            (140, 613),
+            (148, 602),
+            (152, 593.2),
+            (OUTER_CORNER, upper(OUTER_CORNER)),
         ],
         x,
     )[..., 0]
 
 
 def eye_height(x, y, side):
-    # The eye below the knot has a higher outer corner and a slightly tighter upper lid.
-    lift = 1.7 + 5.4 * smooth(42, 167, x)
-    arch = 1.4 * bell(x, 86, 33) * bell(y, 578, 22)
-    return y + 1.8 - side * (lift - arch)
+    # The eye below the knot has a slightly higher outer corner.
+    lift = 1.6 + 5.4 * smooth(36, 169, x)
+    return y + 1.8 - side * lift
 
 
 def lens(x, y, side):
-    u = np.clip((x - 50) / 99, 0, 1)
+    u = np.clip((x - INNER_CORNER) / (OUTER_CORNER - INNER_CORNER), 0, 1)
     top = upper(x)
     v = (y - top) / np.maximum(1, lower(x) - top)
-    bulge = 0.8 + 6.4 * np.clip(4 * v * (1 - v), 0, 1) ** 0.83
+    bulge = 0.8 + 8.7 * np.clip(4 * v * (1 - v), 0, 1) ** 0.83
     return skin_depth(x, eye_height(x, y, side)) + 0.66 + bulge * sin(pi * u) ** 0.98
 
 
 def eye_color(x, y, side):
-    dx = x - (93.2 + side * 0.85)
-    dy = y - (599.7 - side * 0.65)
+    # The lid tilts around the iris while the pupil stays upright.
+    center = 94.6 + side * 0.4
+    dx = x - center
+    dy = eye_height(x, y, side) - eye_height(center, 599.4, side)
     lid_distance = y - upper(x)
-    r = sqrt((dx / 30.6) ** 2 + ((dy + 1.75) / 34.5) ** 2)
+    r = sqrt((dx / 33.8) ** 2 + ((dy + 1.75) / 36.4) ** 2)
     shadow_edge = y - (593.5 + 0.0024 * (x - 70) ** 2)
     white = mix(
-        "fffaff", "bda8c3", 0.61 * smooth(2.1, -2.3, shadow_edge) + 0.22 * smooth(15, 1, lid_distance)
+        "fffaff", "bda8c3", 0.51 * smooth(2.1, -2.3, shadow_edge) + 0.22 * smooth(15, 1, lid_distance)
     )
-    white = mix(white, "d88c9a", 0.54 * smooth(60, 50, x) + 0.24 * smooth(134, 151, x))
+    white = mix(white, "d88c9a", 0.54 * smooth(60, INNER_CORNER, x) + 0.24 * smooth(139, OUTER_CORNER, x))
 
     # Soft light below the pupil meets a darker rim under the upper lid.
-    iris = mix("39295b", "a08adb", smooth(-18, 12, dy))
-    iris = mix(iris, "342040", 0.36 * smooth(8, 0, lid_distance))
+    iris = mix("433061", "a08adb", smooth(-19, 11, dy))
+    iris = mix(iris, "342040", 0.34 * smooth(8, 0, lid_distance))
     iris = mix(iris, "7370ca", 0.43 * bell(dy, -2, 10) * bell(abs(dx), 19, 9))
     arc = dy - 0.014 * (dx + 2) ** 2
-    iris = mix(iris, "c9b6ec", 0.55 * smooth(-1.5, 1.1, arc))
+    iris = mix(iris, "c9b6ec", 0.64 * smooth(-1.5, 1.1, arc))
     iris = mix(iris, "ecd6ff", 0.84 * bell(dx, -1, 19) * bell(dy, 21, 12))
     facet = abs(dx - 1.6 * side) - 0.52 * dy
     iris = mix(iris, "8072be", 0.24 * bell(facet, 3, 2.8) * bell(dy, 10, 7))
     iris = mix(iris, "e0cbff", 0.41 * bell(facet, 8, 2) * bell(dy, 14.5, 6))
-    iris = mix(iris, "8065b2", 0.42 * smooth(0.74, 0.97, r))
+    iris = mix(iris, "8065b2", 0.36 * smooth(0.74, 0.97, r))
     rim = mix("271937", "8c6896", smooth(0, 29, dy))
     iris = mix(iris, rim, smooth(0.916, 0.982, r))
     glow = ((dx - 0.9 * side) / 11.5) ** 2 + ((dy - 24) / 8.2) ** 2
     iris = mix(iris, "fff4ff", 0.40 * smooth(1.65, 0.44, glow))
     iris = mix(iris, "ebeaff", 0.51 * bell(r, 0.813, 0.037) * bell(dy, 12, 7))
 
-    px = dx + 1.28 + 0.102 * dy
-    pupil = sqrt((px / (4.7 - 1.04 * np.tanh(abs(dy) / 6))) ** 2 + (dy / 8.47) ** 2)
+    px = dx + 1.35
+    pupil = sqrt((px / (4.97 - 1.03 * np.tanh(abs(dy) / 6))) ** 2 + (dy / 8.6) ** 2)
     iris = mix(iris, "533e7a", 0.41 * bell(pupil, 0, 1.45))
     core = mix("20112f", "4a3565", smooth(-7, 9, dy))
     iris = mix(iris, core, smooth(1.12, 0.87, pupil))
@@ -240,7 +239,7 @@ def eye_color(x, y, side):
     for cx, cy, rx, ry, slope, alpha in [
         (side * 4.3 - 1.3, -10.1, 3.28, 3.75, 0.26 * side, 0.98),
         (side * 10.0 - 1.3, -8.0, 1.31, 1.20, 0, 0.54),
-        (-side * 28.5, 8.6, 3.24, 1.85, -side * 0.22, 0.93),
+        (-side * 31.7, 8.6, 3.34, 1.85, -side * 0.22, 0.93),
     ]:
         q = ((dx - cx) / rx) ** 2 + ((dy - cy - slope * (dx - cx)) / ry) ** 2
         color = mix(color, "fffaff", alpha * (0.84 * smooth(1.32, 0.52, q) + 0.16 * bell(q, 0, 3.4)))
@@ -249,8 +248,7 @@ def eye_color(x, y, side):
 
 def eye(model: Sculpture, side: int, name: str):
     model.group = "Eyes"
-    # Stop just inside each corner to keep the end quads open.
-    x = np.linspace(50.03, 148.97, 182)[None, :]
+    x = EYE_SPAN[None, :]
     v = samples(87)
     y = upper(x) * (1 - v) + lower(x) * v
     grid = xyz(side * x, eye_height(x, y, side), lens(x, y, side))
@@ -268,41 +266,26 @@ def eyelids(model: Sculpture, side: int, name: str):
             pts.append([side * X, y, h + depth, radius])
         model.stroke(f"{label} · {name}", pts, color, steps=4)
 
-    def lash_depth(x, y):
-        # The tip leaves the temple along a tangent so it also tapers in profile.
-        corner = np.minimum(x, 151)
-        depth = skin_depth(corner, eye_height(corner, y, side))
-        return np.maximum(lens(x, y, side), depth + 1.15 - 0.78 * (x - corner))
+    crease = []
+    for t in np.linspace(0, 1, 13):
+        x = 43 + 99 * t
+        y = 560.4 + 0.00485 * (x - 106) ** 2 + side * (136 - x) * 0.01
+        crease.append((x, y, 0.08 + 1.14 * sin(pi * t)))
+    accent("Double eyelid", crease, "b28189")
 
-    accent(
-        "Double eyelid",
-        [
-            (40, 582 + side * 1.8, 0.08),
-            (54, 572.2, 0.95),
-            (76, 565.8 + side * 0.9, 1.28),
-            (98, 562.5, 1.24),
-            (124, 564, 0.94),
-            (140, 567, 0.06),
-        ],
-        "b28189",
-    )
-    lash = [
-        (44, 598.4, 598.5),
-        (51, 589.6, 595.0),
-        (67, 578.7, 588.9),
-        (85, 571.7, 583.1),
-        (102, 568.4, 581.7),
-        (122, 568.1, 582.2),
-        (139, 569.2, 584.6),
-        (149, 572, 586.5),
-        (158, 577.6, 587.2),
-        (175, 584.1, 584.2),
-    ]
-    xx = np.linspace(lash[0][0], lash[-1][0], 100)[None, :]
-    t = samples(18)
-    top, bottom = np.moveaxis(profile(lash, xx), -1, 0)
-    yy = top * (1 - t) + bottom * t
-    d = lash_depth(xx, yy) + 1.3 + 1.25 * sin(pi * t) * smooth(174, 155, xx)
+    # Share the rim vertices so the lash stays attached from oblique views.
+    start, tip = INNER_CORNER - 2, 176 - 1.4 * side
+    inner = np.linspace(start, INNER_CORNER - 0.4, 3)
+    outer = np.linspace(OUTER_CORNER + 0.5, tip, 42)
+    xx = np.r_[inner, EYE_SPAN, outer][None, :]
+    t = samples(13)
+    width = (14.4 - 0.00132 * (xx - 132) ** 2) * (1 - np.exp(-(xx - start) / 9))
+    width *= 1 - (np.maximum(xx - 136, 0) / (tip - 136)) ** 2
+    yy = upper(xx) - (width + 0.10) * (1 - t)
+    corner = np.minimum(xx, OUTER_CORNER)
+    tail = xx - corner
+    d = lens(corner, yy, side) - (0.05 + 0.013 * tail) * tail
+    d += smooth(0, 7, width) * (1.4 * sin(pi * t) + 0.9 * (1 - t))
     c = mix("271527", "67364c", 0.44 * bell(t, 0.4, 0.38))
     c = mix(c, "794858", 0.73 * smooth(138, 174, xx))
     c = mix(c, "18071b", 0.8 * smooth(0.60, 0.99, t))
@@ -313,68 +296,59 @@ def eyelids(model: Sculpture, side: int, name: str):
         f"Upper lash · {name}", xyz(side * xx, eye_height(xx, yy, side), d), c, Finish.INK, reverse=side < 0
     )
 
-    # Triangular lash wing along the outside corner.
-    yy = np.linspace(581.5, 613, 48)[:, None]
-    inside, outside = np.moveaxis(
-        profile(
-            [
-                (581.5, 147.5, 151),
-                (582.3, 145.6, 165),
-                (584.2, 145.2, 174.9),
-                (588, 144.3, 159),
-                (596, 140.2, 148.5),
-                (606, 133.2, 136.9),
-                (613, 128.3, 128.4),
-            ],
-            yy,
-        ),
-        -1,
-        0,
-    )
+    # Taper the outer wing along the lower rim.
+    v = samples(48)
+    x = OUTER_CORNER - 11.8 * v
+    inside = x - 3.7 * (1 - v) ** 0.85
+    width = 8.9 * (1 - v) ** 1.22 + 5.9 * (1 - v) ** 6
     u = samples(16).T
-    xx = inside * (1 - u) + outside * u
-    d = lash_depth(xx, yy) + 0.65
-    c = mix("4e2b43", "8a5267", 0.72 * smooth(0, 0.56, u))
+    xx = inside + (width + 0.09) * u
+    yy = upper(xx) + (lower(x) - upper(x)) - 0.68 * (1 - v) ** 4
+    d = lens(inside, yy, side) + 0.42 - (0.78 + 0.63 * v) * (xx - inside)
+    c = mix("4e2b43", "8a5267", 0.67 * smooth(0, 0.56, u))
+    c = mix(c, "22101f", 0.87 * smooth(0.46, 0, v))
     c = mix(c, "352234", 0.48 * smooth(0.72, 1, u))
     model.surface(
         f"Wing · {name}", xyz(side * xx, eye_height(xx, yy, side), d), c, Finish.INK, reverse=side < 0
     )
     accent(
         "Lash tip",
-        [(122, 574, 0.12), (132, 568.6, 1.7), (139 + side, 562 - side * 1.5, 0.09)],
+        [(122, 570.1, 0.12), (132, 565.7, 1.67), (138 + side, 560.1 - side, 0.09)],
         "352331",
         4.2,
         True,
     )
     accent(
         "Outer lash",
-        [(135, 574, 0.1), (145, 571.6, 1.72), (157.2, 568 + 2 * side, 0.1)],
+        [(136, 570, 0.1), (145.3, 569.9, 1.45), (154, 565.3 + 1.1 * side, 0.1)],
         "392035",
         4.2,
         True,
     )
-    accent("Inner lash", [(42, 588.6, 0.09), (57, 581.4, 1.26), (72, 577.0, 0.14)], "834b60", 2, True)
+    accent("Inner lash", [(47, 592.1, 0.09), (57, 585.5, 1.0), (68, 581.5, 0.1)], "764359", 0.85, True)
     accent(
         "Lower lid outer",
-        [(113.3, 627, 0.1), (110.3, 626.3, 1.0), (106, 626.4, 1.25), (98, 626.2, 0.06)],
+        [(117.9, 626, 0.08), (114, 625.8, 1.0), (111, 626.1, 1.21), (104, 626.5, 0.06)],
         "61425e",
         0.43,
         True,
     )
     accent(
         "Lower lid inner",
-        [(83, 625.1, 0.06), (74, 624.5, 0.91), (70, 623.6, 1.19), (66, 621, 0.06)],
+        [(83, 625.4, 0.06), (76, 624.9, 0.95), (72, 624.1, 1.15), (67, 622.4, 0.06)],
         "6d4a67",
         0.43,
         True,
     )
     accent(
         "Lower lash",
-        [(116 + side, 624, 0.1), (117.8 + side, 625.4, 0.66), (119 + side, 627.3, 0.08)],
+        [(123 + side, 625.6, 0.1), (124.2 + side, 627.2, 0.63), (125.8 + side, 629.1, 0.08)],
         "996776",
     )
     accent(
-        "Outer lower lash", [(123, 619, 0.06), (125, 621, 0.78), (127.1, 623 + side * 0.6, 0.06)], "935b6c"
+        "Outer lower lash",
+        [(131, 621.5, 0.06), (132.7, 623.4, 0.7), (134.8, 625.1 + side * 0.6, 0.06)],
+        "935b6c",
     )
     accent(
         "Brow",
