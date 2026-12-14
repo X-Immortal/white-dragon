@@ -20,9 +20,9 @@ def horns(model: Sculpture):
             (256, 275, -80, 49),
             (270, 317, -65, 58),
             (269, 359, -39, 62),
-            (243, 401, -12, 65),
-            (209, 430, 14, 68),
-            (159, 462, 54, 45),
+            (240, 396, -12, 63),
+            (201, 422, 14, 65),
+            (151, 445, 54, 41),
         ]
     )
     # Each row of plates has a distinct lip, pale bevel and recessed joint.

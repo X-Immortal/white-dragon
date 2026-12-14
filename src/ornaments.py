@@ -29,9 +29,9 @@ def pin(model: Sculpture):
     model.group = "Pearl knot"
     angle = np.radians(51)
     basis = np.array([[cos(angle), 0, -sin(angle)], [0, 1, 0], [sin(angle), 0, cos(angle)]])
-    center = np.array([276, 486, 102])
+    center = np.array([284, 491, -28])
     model.sphere(
-        "Barrette", center - basis[2] * 25, (67, 59, 29), "51405d", Finish.ENAMEL, basis=basis, n=48, m=27
+        "Barrette", center - basis[2] * 25, (62, 54, 26), "887699", Finish.ENAMEL, basis=basis, n=48, m=27
     )
     model.sphere(
         "Knot ground", center - basis[2] * 5, (63, 57, 12), "554068", Finish.SILVER, basis=basis, n=48, m=25
@@ -88,36 +88,41 @@ def pin(model: Sculpture):
         m=9,
     )
 
+    tassel(model, center, basis)
+
+
+def tassel(model: Sculpture, anchor, basis):
     model.group = "Tassel"
+    start = len(model.parts)
     model.stroke(
         "Chain",
-        [(277, 536, 95, 3.5), (281, 578, 94, 2.4), (283, 620, 93, 2.2), (285, 659, 92, 2.2)],
+        [(1, 50, -7, 3.5), (5, 92, -8, 2.4), (7, 134, -9, 2.2), (9, 173, -10, 2.2)],
         "655477",
         Finish.SILVER,
     )
-    hoop(model, "Suspension", np.array([279, 563, 94]), 8, 12, 2.6, "beabc9", basis)
-    for i, (y, r) in enumerate([(579, 6), (593, 8), (610, 9), (627, 7), (641, 5)]):
+    hoop(model, "Suspension", np.array([3, 77, -8]), 8, 12, 2.6, "beabc9", basis)
+    for i, (y, r) in enumerate([(93, 6), (107, 8), (124, 9), (141, 7), (155, 5)]):
         model.sphere(
             "Amethyst bead",
-            (281 + i, y, 94 - i * 0.5),
+            (5 + i, y, -8 - i * 0.5),
             (r, r * 1.11, r),
             "a888db" if i % 2 == 0 else "ffefff",
             Finish.CRYSTAL,
             n=16,
             m=10,
         )
-    bead = np.array([286, 661, 92])
+    bead = np.array([10, 175, -10])
     hoop(model, "Drop", bead, 16, 19, 3.8, "9a85ae", basis)
     stone(model, "Amethyst", bead + basis[2] * 3, (11.8, 14, 10), basis)
     model.stroke(
         "Ribbon loop",
         [
-            (285, 686, 92, 3.3),
-            (292, 711, 73, 4),
-            (304, 740, 52, 3.8),
-            (307, 754, 56, 4),
-            (304, 759, 74, 3.5),
-            (290, 753, 91, 3),
+            (9, 200, -10, 3.3),
+            (16, 225, -29, 4),
+            (28, 254, -50, 3.8),
+            (31, 268, -46, 4),
+            (28, 273, -28, 3.5),
+            (14, 267, -11, 3),
         ],
         "f8f4ff",
         Finish.SILK,
@@ -126,31 +131,33 @@ def pin(model: Sculpture):
     model.sweep(
         "Thread bundle",
         [
-            (286, 678, 92, 3),
-            (286, 695, 92, 8),
-            (286, 741, 93, 12),
-            (286, 784, 94, 17),
-            (286, 794, 94, 16),
-            (286, 796, 94, 0.6),
+            (10, 192, -10, 3),
+            (10, 209, -10, 8),
+            (10, 255, -9, 12),
+            (10, 298, -8, 17),
+            (10, 308, -8, 16),
+            (10, 310, -8, 0.6),
         ],
         "f6f0ff",
         Finish.SILK,
         n=24,
     )
-    model.sphere("Ferrule", (286, 692, 92), (11, 7.3, 11), "917ab2", Finish.SILVER)
+    model.sphere("Ferrule", (10, 206, -10), (11, 7.3, 11), "917ab2", Finish.SILVER)
     for i in range(12):
         a = 2 * pi * i / 12
         model.stroke(
             "Silk thread",
             [
-                (286 + 7 * sin(a), 693, 92 + 7 * cos(a), 1.8),
-                (286 + 10 * sin(a), 729, 93 + 10 * cos(a), 2.5),
-                (286 + 14 * sin(a), 769, 94 + 14 * cos(a), 3.4),
-                (286 + 16 * sin(a), 790 + 4 * sin(a * 3), 94 + 16 * cos(a), 4.2),
-                (286 + 15 * sin(a), 795 + 4 * sin(a * 3), 94 + 15 * cos(a), 0.1),
+                (10 + 7 * sin(a), 207, -10 + 7 * cos(a), 1.8),
+                (10 + 10 * sin(a), 243, -9 + 10 * cos(a), 2.5),
+                (10 + 14 * sin(a), 283, -8 + 14 * cos(a), 3.4),
+                (10 + 16 * sin(a), 304 + 4 * sin(a * 3), -8 + 16 * cos(a), 4.2),
+                (10 + 15 * sin(a), 309 + 4 * sin(a * 3), -8 + 15 * cos(a), 0.1),
             ],
             "fffaff" if i % 2 else "dfd7f8",
             Finish.SILK,
             n=8,
             steps=4,
         )
+    for part in model.parts[start:]:
+        part.vertices += anchor
