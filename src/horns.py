@@ -16,13 +16,13 @@ def horns(model: Sculpture):
             (227, 117, -125, 23),
             (215, 160, -108, 30),
             (216, 202, -97, 37),
-            (229, 241, -88, 43),
-            (256, 275, -80, 49),
-            (270, 317, -65, 58),
-            (269, 359, -39, 62),
-            (240, 396, -12, 63),
-            (201, 422, 14, 65),
-            (151, 445, 54, 41),
+            (231, 241, -95, 40),
+            (252, 277, -83, 47),
+            (265, 318, -82, 61),
+            (272, 359, -83, 64),
+            (246, 398, -73, 64),
+            (202, 425, -58, 62),
+            (154, 446, -32, 41),
         ]
     )
     # Each row of plates has a distinct lip, pale bevel and recessed joint.
@@ -35,12 +35,16 @@ def horns(model: Sculpture):
         len(path) - 1
     )
     curve = spline(path, p)
-    T = unit(spline(path, p + 0.0005)[..., :3] - spline(path, p - 0.0005)[..., :3])
+    # Average the axis across adjacent plates to keep the rings open around the bend.
+    span = 1.3 / (len(path) - 1)
+    T = unit(spline(path, p + span)[..., :3] - spline(path, p - span)[..., :3])
     U = unit(np.cross(T, np.array([0, 0, 1.0])))
     V = unit(np.cross(U, T))
     lip = np.interp(t % 1, ring, [0.98, 1.006, 1, 0.985, 0.986, 1, 1.04, 1.07, 1.035, 0.98])
     peak = smooth(0.65, 1, t % 1) * smooth(0.23, 0.98, chevron)
-    r = curve[..., 3] * (lip + 0.078 * peak + 0.011 * chevron)
+    # Flatten the raised edges on the inside of the lower turn.
+    relief = 1 - 0.8 * smooth(-0.15, -0.83, sin(a)) * smooth(4.5, 6.5, t)
+    r = curve[..., 3] * (1 + relief * (lip - 1 + 0.078 * peak + 0.011 * chevron))
     center = curve[..., :3]
     grid = center + r[..., None] * (U * sin(a)[..., None] + V * cos(a)[..., None])
     color = mix("fffcff", "beaed7", 0.17 + 0.13 * chevron + 0.06 * sin(2 * a + t * 0.31))

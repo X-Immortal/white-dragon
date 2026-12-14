@@ -27,9 +27,9 @@ def stone(model, name, center, scale, basis=IDENTITY, tint="8b69d0", count=10):
 
 def pin(model: Sculpture):
     model.group = "Pearl knot"
-    angle = np.radians(51)
+    angle = np.radians(44)
     basis = np.array([[cos(angle), 0, -sin(angle)], [0, 1, 0], [sin(angle), 0, cos(angle)]])
-    center = np.array([284, 491, -28])
+    center = np.array([269, 489, -16])
     model.sphere(
         "Barrette", center - basis[2] * 25, (62, 54, 26), "887699", Finish.ENAMEL, basis=basis, n=48, m=27
     )
