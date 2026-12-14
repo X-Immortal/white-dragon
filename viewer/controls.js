@@ -9,8 +9,9 @@ const presets={
   back:[180,0,0,692,0,1460,1050],
   detail:[0,1,0,573,148,665,594]
 }
+// Map eye level (y = 600) to the same row on the front and profile drawings.
 const sourceViews={
-  front:[396.75,16,.25],profile:[1001.25,12,.252],back:[1644,16,.25]
+  front:[396.75,16.6,.25],profile:[1001.25,15.4,.252],back:[1644,16,.25]
 }
 const state={clay:false,compare:false}
 const views=[...document.querySelectorAll('[data-pose]')]
