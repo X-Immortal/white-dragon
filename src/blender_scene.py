@@ -11,12 +11,24 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "work" / "sculpture.npz"
 XFORM = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], dtype="f")
 COLLECTIONS = {
-    "Skin": ["Face", "Ears", "Shoulders"],
+    "Skin": ["Face", "Ears", "Torso", "Arms", "Hands", "Legs"],
     "Gaze": ["Eyes", "Eyelids"],
     "Hair": ["Hair", "Fringe", "Parting", "Underlayer", "Back hair"],
     "Adornment": ["Horns", "Pearl knot", "Tassel"],
-    "Costume": ["Silk", "Brooch"],
-    "Display": ["Plinth"],
+    "Costume": ["Silk", "Brooch", "Bodice embroidery", "Skirt", "Sleeves", "Shoes"],
+    "Jewellery": [
+        "Sash",
+        "Girdle pendants",
+        "Armlets",
+        "Bracelets",
+        "Anklets",
+        "Garter",
+        "Sleeve pendants",
+        "Sleeve knots",
+        "Hem knots",
+        "Shoe ornaments",
+    ],
+    "Dragon": ["Wings", "Tail"],
 }
 
 
@@ -121,15 +133,16 @@ def scene_setup(scene, data, model):
 
 
 def setup_cameras(scene, scale, ground):
-    studio = bpy.data.collections.new("Portrait cameras")
+    studio = bpy.data.collections.new("Cameras")
     scene.collection.children.link(studio)
     for name, angle, tilt, height, y, z in [
-        ("Portrait", 22, 3, 1205, 535, 0),
+        ("Full figure", 12, 1, 4800, 2200, -648),
+        ("Portrait", 22, 3, 1240, 554, 0),
         ("Face detail", 0, 1, 703, 593, 140),
-        ("Front", 0, 0, 1438, 690, 0),
-        ("Profile", 90, 0, 1438, 690, 0),
-        ("Back", 180, 0, 1438, 690, 0),
-        ("Three-quarter", 42, 4, 1438, 690, 0),
+        ("Front", 0, 0, 4750, 2200, 0),
+        ("Profile", 90, 0, 4750, 2200, -161),
+        ("Back", 180, 0, 4750, 2200, 0),
+        ("Three-quarter", 42, 4, 4750, 2200, -385),
     ]:
         a, b = radians(angle), radians(tilt)
         target = Vector((0.016 if name == "Portrait" else 0, -z * scale, (ground - y) * scale))
@@ -144,7 +157,7 @@ def setup_cameras(scene, scale, ground):
         studio.objects.link(view)
         view.location = target + front * 1.4
         view.rotation_euler = (-front).to_track_quat("-Z", "Y").to_euler()
-        if name == "Portrait":
+        if name == "Full figure":
             scene.camera = view
 
 
@@ -157,7 +170,7 @@ def configure(scene):
     scene.cycles.use_adaptive_sampling = False
     scene.view_settings.view_transform = "Standard"
     scene.render.resolution_x = 1600
-    scene.render.resolution_y = 1800
+    scene.render.resolution_y = 2048
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = "//renders/Blender.png"
@@ -184,9 +197,9 @@ def configure(scene):
             shading.background_color = (0.106, 0.085, 0.151)
             view = space.region_3d
             view.view_perspective = "ORTHO"
-            view.view_location = Vector((0, 0, 0.245))
+            view.view_location = Vector((0, 0.18, 0.8))
             view.view_rotation = scene.camera.rotation_euler.to_quaternion()
-            view.view_distance = 0.51
+            view.view_distance = 1.76
     bpy.context.view_layer.update()
 
 

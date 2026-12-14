@@ -3,42 +3,46 @@ const canvas=one('canvas')
 const panel=one('#stage'), ref=one('#reference'), sheet=one('#sheet')
 const body=document.body
 const presets={
+  whole:[12,1,0,2200,-648,4830,3400],
+  front:[0,0,0,2200,0,4750,3370],
+  profile:[90,0,0,2200,-161,4750,1930],
+  back:[180,0,0,2200,0,4750,3370],
   portrait:[21,3,44,684,0,1460,1060],
-  front:[0,0,0,692,0,1460,1050],
-  profile:[90,0,0,692,-6,1460,865],
-  back:[180,0,0,692,0,1460,1050],
   detail:[0,1,0,573,148,665,594]
 }
-// Map eye level (y = 600) to the same row on the front and profile drawings.
+// Model origin, pixels per drawing unit and crop boundaries on the original sheet.
 const sourceViews={
-  front:[396.75,16.6,.25],profile:[1001.25,15.4,.252],back:[1644,16,.25]
+  front:[396.75,16.6,.25,0,789],
+  profile:[1001.25,15.4,.252,789,1268],
+  back:[1644,16,.25,1268,2048]
 }
-const state={clay:false,compare:false}
+const state={clay:false,compare:false,head:false}
 const views=[...document.querySelectorAll('[data-pose]')]
 const clamp=(v,low,high)=>Math.min(high,Math.max(low,v))
 const pressed=(node,on)=>node.setAttribute('aria-pressed', String(on))
-let draw, frame=0, settle, moving=false, previous='portrait'
+let draw, frame=0, settle, moving=false, previous='whole'
 
 function selectPose(id){
   if(state.compare && !(id in sourceViews)) id='front'
   const [yaw,pitch,x,y,z,height,width]=presets[id]
   Object.assign(state,{id,yaw,pitch,x,y,z,height,width,zoom:1,panX:0,panY:0,rotated:false})
-  if(state.compare)Object.assign(state,{y:545,z:0,height:1110,width:1030})
+  if(state.compare && state.head)Object.assign(state,{y:545,z:0,height:1110,width:1030})
   refresh()
 }
 function fit(){
-  return Math.max(state.height, state.width*canvas.clientHeight/Math.max(canvas.clientWidth,1))
+  const width=state.rotated && state.id==='profile'?presets.whole[6]:state.width
+  return Math.max(state.height, width*canvas.clientHeight/Math.max(canvas.clientWidth,1))
 }
 function drawReference(scale){
-  const [x,offset,pixel]=sourceViews[state.id]
+  const [x,offset,pixel,left,right]=sourceViews[state.id]
   const factor=scale/pixel
   const w=sheet.clientWidth,h=sheet.clientHeight
+  const center=state.id==='profile'?x-state.z*pixel:x
   ref.style.width=2048*factor+'px'
-  ref.style.left=w/2-x*factor+state.panX*scale+'px'
+  ref.style.left=w/2-center*factor+state.panX*scale+'px'
   ref.style.top=h/2-(offset+state.y*pixel)*factor-state.panY*scale+'px'
   // Restrict the visible area to the chosen figure on the original sheet.
-  const half=state.id==='profile'?146:182
-  ref.style.clipPath='inset(0 '+(2048-x-half)*factor+'px 0 '+(x-half)*factor+'px)'
+  ref.style.clipPath='inset(0 '+(2048-right)*factor+'px 0 '+left*factor+'px)'
 }
 function paint(){
   frame=0
@@ -49,8 +53,8 @@ function paint(){
   body.classList.toggle('closeup',close)
   const orbit=one('#orbit'),shadow=one('#shadow')
   orbit.hidden=close
-  shadow.hidden=close || state.rotated || state.panX!==0 || state.panY!==0 || state.pitch>6
-  shadow.style.top=(50+(1344-state.y)*state.zoom/fill*100)+'%'
+  shadow.hidden=close || state.height<3000 || state.rotated || state.panX!==0 || state.panY!==0
+  shadow.style.top=(50+(__GROUND__-state.y)*state.zoom/fill*100)+'%'
   one('#reset').textContent=Math.round(state.zoom*100)+'%'
   one('#minus').disabled=state.zoom<=minZoom()
   one('#plus').disabled=state.zoom>=maxZoom()
@@ -67,6 +71,8 @@ function compare(){
   state.compare=!state.compare
   if(state.compare){
     previous=state.id
+    state.head=state.id==='portrait'||state.id==='detail'
+    pressed(one('#head'),state.head)
     if(!ref.hasAttribute('src'))ref.src='data:image/png;base64,'+one('#sheet-data').textContent.trim()
   }
   body.classList.toggle('comparing',state.compare)
@@ -98,11 +104,13 @@ function snapshot(){
   })
 }
 function minZoom(){return state.compare?1:.58}
-function maxZoom(){return state.id==='detail'?3:5}
+function maxZoom(){return state.height>3000?16:state.id==='detail'?3:5}
 function pan(dx,dy){
   const units=fit()/state.zoom/canvas.clientHeight
-  state.panX=clamp(state.panX+dx*units,-460,460)
-  state.panY=clamp(state.panY-dy*units,-650,650)
+  const full=state.height>3000
+  const x=full?1700:555, y=full?2220:690
+  state.panX=clamp(state.panX+dx*units,-x,x)
+  state.panY=clamp(state.panY-dy*units,-y,y)
 }
 function zoom(factor,x=0,y=0,fast=false){
   const last=state.zoom
@@ -165,6 +173,11 @@ function start(){
   bind(sheet)
   views.forEach(b=>b.onclick=()=>selectPose(b.dataset.pose))
   one('#compare').onclick=compare
+  one('#head').onclick=()=>{
+    state.head=!state.head
+    pressed(one('#head'),state.head)
+    selectPose(state.id)
+  }
   one('#clay').onclick=clay
   one('#full').hidden=!document.fullscreenEnabled
   one('#full').onclick=fullscreen
@@ -189,13 +202,13 @@ function start(){
       if(state.compare || e.shiftKey) {pan(23*dx,-23*dy);refresh(true)}
       else turn(6*dx,6*dy,true)
     }else if(key==='escape'&&state.compare)compare()
-    else if(/^[1-5]$/.test(key)&&!e.repeat){
+    else if(/^[1-6]$/.test(key)&&!e.repeat){
       const target=views[Number(key)-1]
       if(target.offsetWidth)target.click()
     }
   })
   new ResizeObserver(()=>refresh()).observe(panel)
-  selectPose('portrait')
+  selectPose('whole')
   one('#status').hidden=true
 }
 canvas.addEventListener('webglcontextlost',event=>{

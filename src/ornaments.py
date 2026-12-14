@@ -25,17 +25,7 @@ def stone(model, name, center, scale, basis=IDENTITY, tint="8b69d0", count=10):
     model.surface(name, center + local @ basis, pigment, Finish.CRYSTAL, loop=True)
 
 
-def pin(model: Sculpture):
-    model.group = "Pearl knot"
-    angle = np.radians(53)
-    basis = np.array([[cos(angle), 0, -sin(angle)], [0, 1, 0], [sin(angle), 0, cos(angle)]])
-    center = np.array([276, 497, -55])
-    model.sphere(
-        "Barrette", center - basis[2] * 31, (62, 54, 35), "887699", Finish.ENAMEL, basis=basis, n=48, m=27
-    )
-    model.sphere(
-        "Knot ground", center - basis[2] * 5, (63, 57, 12), "554068", Finish.SILVER, basis=basis, n=48, m=25
-    )
+def weave(model, center, basis, scale=(1, 1, 1), steps=45, segments=28):
     # Alternating depth at each crossing keeps the six curved bands woven in space.
     for i in range(6):
         phi = i * pi / 3
@@ -52,7 +42,7 @@ def pin(model: Sculpture):
                 [18, -40, -1],
             ]
         )
-        c = spline(u, np.linspace(0, 1, 45))
+        c = spline(u, np.linspace(0, 1, steps))
         path = xyz(
             (c[:, 0] * cos(phi) - c[:, 1] * sin(phi)) * 1.19,
             c[:, 1] * cos(phi) + c[:, 0] * sin(phi),
@@ -61,11 +51,25 @@ def pin(model: Sculpture):
         tangent = np.gradient(path, axis=0)
         across = np.cross(tangent, [0, 0, 1])
         across /= np.linalg.norm(across, axis=1, keepdims=True)
-        a = angles(28)
+        a = angles(segments)
         ring = path[:, None, :] + across[:, None, :] * (sin(a) * 10.7)[..., None] + xyz(0, 0, cos(a) * 7.1)
         pigment = mix("fffdfe", "a18eaf", 0.16 * (1 - cos(a)))
         pigment = mix(pigment, "39253f", smooth(0.75, 0.97, abs(sin(a))))
-        model.surface("Ivory weave", center + ring @ basis, pigment, Finish.THREAD, loop=True)
+        model.surface("Ivory weave", center + (ring * scale) @ basis, pigment, Finish.THREAD, loop=True)
+
+
+def pin(model: Sculpture):
+    model.group = "Pearl knot"
+    angle = np.radians(53)
+    basis = np.array([[cos(angle), 0, -sin(angle)], [0, 1, 0], [sin(angle), 0, cos(angle)]])
+    center = np.array([276, 497, -55])
+    model.sphere(
+        "Barrette", center - basis[2] * 31, (62, 54, 35), "887699", Finish.ENAMEL, basis=basis, n=48, m=27
+    )
+    model.sphere(
+        "Knot ground", center - basis[2] * 5, (63, 57, 12), "554068", Finish.SILVER, basis=basis, n=48, m=25
+    )
+    weave(model, center, basis)
     hoop(model, "Pearl bezel", center + basis[2] * 19, 18, 18, 3.4, "655073", basis)
     model.sphere(
         "Pearl",

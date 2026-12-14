@@ -86,7 +86,7 @@ function makeRenderer(canvas) {
     flat out float style;
     void main(){
       vec3 q=rotation*(pt-center);
-      gl_Position=vec4((q.xy+pan)/size,-q.z/1600.,1.);
+      gl_Position=vec4((q.xy+pan)/size,-q.z/5000.,1.);
       n=normal;paint=pigment;style=finish;
     }
   `,`
@@ -125,7 +125,7 @@ function makeRenderer(canvas) {
     uniform bool clay;
     out vec4 result;
     vec4 atSurface(sampler2D geometryMap,vec2 v){
-      return vec4(texture(geometryMap,v).xyz*2.-1.,1600.-texture(depthMap,v).r*3200.);
+      return vec4(texture(geometryMap,v).xyz*2.-1.,5000.-texture(depthMap,v).r*10000.);
     }
     __EDGES__
     void main(){

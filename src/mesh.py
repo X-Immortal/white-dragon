@@ -8,6 +8,8 @@ import numpy as np
 from numpy import arange, array, cos, exp, pi, sin
 from numpy.typing import NDArray
 
+GROUND = 4408
+
 Array = NDArray[np.floating]
 Color = str | Array
 Palette = Color | Callable[[Array, Array, Array], Array]
@@ -39,6 +41,19 @@ class Part:
 
     def triangles(self):
         return self.quads[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+
+    def close_seam(self, rows: NDArray[np.integer], width: int) -> None:
+        """Weld coincident edges only where the surface forms a complete ring."""
+        first = rows * width
+        last = first + width - 1
+        self.normals[first] = unit(self.normals[first] + self.normals[last])
+        remap = np.arange(len(self.vertices))
+        remap[last] = first
+        keep, indices = np.unique(remap[self.quads], return_inverse=True)
+        self.quads = indices.reshape(-1, 4).astype(np.int32)
+        self.vertices = self.vertices[keep]
+        self.normals = self.normals[keep]
+        self.colors = self.colors[keep]
 
 
 def rgb(value: Color):
@@ -124,13 +139,15 @@ class Sculpture:
         reverse=False,
         closed=False,
     ):
-        rows, cols = grid.shape[:2]
-        idx = arange(rows * cols, dtype=np.int32).reshape(rows, cols)
+        # A batch of disjoint patches can share one mesh and one material.
+        idx = arange(grid.size // 3, dtype=np.int32).reshape(grid.shape[:-1])
         if loop:
-            idx = np.column_stack([idx, idx[:, 0]])
+            idx = np.concatenate([idx, idx[..., :1]], axis=-1)
         if closed:
-            idx = np.vstack([idx, idx[0]])
-        quads = np.stack([idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]], axis=-1).reshape(-1, 4)
+            idx = np.concatenate([idx, idx[..., :1, :]], axis=-2)
+        quads = np.stack(
+            [idx[..., :-1, :-1], idx[..., :-1, 1:], idx[..., 1:, 1:], idx[..., 1:, :-1]], axis=-1
+        ).reshape(-1, 4)
         if reverse:
             quads = quads[:, ::-1].copy()
 
@@ -139,7 +156,7 @@ class Sculpture:
                 return np.roll(grid, -1, axis) - np.roll(grid, 1, axis)
             return np.gradient(grid, axis=axis)
 
-        normals = unit(np.cross(gradient(1, loop), gradient(0, closed))) * (-1 if reverse else 1)
+        normals = unit(np.cross(gradient(-2, loop), gradient(-3, closed))) * (-1 if reverse else 1)
         colors = np.clip(np.broadcast_to(rgb(color), grid.shape), 0, 1)
         part = Part(
             self.group,
@@ -218,6 +235,64 @@ class Sculpture:
     def stroke(self, name, pts, color, finish=Finish.INK, *, n=8, steps=5, closed=False):
         return self.sweep(
             name, pts, color, finish, axis=(0, 0, 1), n=n, steps=steps, transport=True, closed=closed
+        )
+
+    def subdivide(
+        self,
+        name: str,
+        vertices: Knots,
+        faces: NDArray[np.integer],
+        color: Color | Callable[[Array], Array],
+        finish: Finish,
+        levels: int = 2,
+    ) -> None:
+        """Catmull–Clark refinement of an all-quad cage, with open boundary edges."""
+        v = np.asarray(vertices, float)
+        f = np.asarray(faces, np.int32)
+        for _ in range(levels):
+            centers = v[f].mean(axis=1)
+            pairs = np.stack([f, np.roll(f, -1, axis=1)], axis=-1).reshape(-1, 2)
+            edges, edge_ids, nfaces = np.unique(
+                np.sort(pairs, axis=1), axis=0, return_inverse=True, return_counts=True
+            )
+            edge_ids = edge_ids.reshape(f.shape)
+            midpoints = v[edges].mean(axis=1)
+            interior = nfaces == 2
+            edge_points = midpoints.copy() * 2
+            np.add.at(edge_points, edge_ids, centers[:, None, :])
+            edge_points[interior] /= 4
+            edge_points[~interior] = midpoints[~interior]
+            neighbors = np.zeros_like(v)
+            np.add.at(neighbors, f, centers[:, None, :])
+            np.add.at(neighbors, edges, 2 * midpoints[:, None, :])
+            n = np.bincount(edges.ravel(), minlength=len(v))[:, None].clip(1)
+            refined = (neighbors / n + (n - 3) * v) / n
+            boundary = edges[~interior]
+            rim = np.unique(boundary)
+            refined[rim] = 0.75 * v[rim]
+            np.add.at(refined, boundary, 0.125 * v[boundary[:, ::-1]])
+            center_ids = np.arange(len(f))[:, None] + len(v) + len(edges)
+            edge_ids += len(v)
+            v = np.vstack([refined, edge_points, centers])
+            f = np.stack(
+                [f, edge_ids, np.broadcast_to(center_ids, f.shape), np.roll(edge_ids, 1, axis=1)], axis=-1
+            ).reshape(-1, 4)
+
+        q = v[f]
+        normal = np.cross(q[:, 2] - q[:, 0], q[:, 3] - q[:, 1])
+        normals = np.zeros_like(v)
+        np.add.at(normals, f, normal[:, None, :])
+        colors = color(v) if callable(color) else np.broadcast_to(rgb(color), v.shape)
+        self.parts.append(
+            Part(
+                self.group,
+                name,
+                finish,
+                v.astype("f"),
+                f.astype("i"),
+                unit(normals).astype("f"),
+                np.clip(colors, 0, 1).astype("f"),
+            )
         )
 
     def reflect(self, start: int, end: int | None = None):

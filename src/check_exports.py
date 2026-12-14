@@ -38,7 +38,7 @@ def measure(quad):
         result[obj.name] = (
             count,
             len(mesh.polygons) * (2 if quad else 1),
-            np.array([pos.min(0), pos.max(0)]),
+            pos,
             colors,
         )
     return result
@@ -46,13 +46,27 @@ def measure(quad):
 
 def main():
     bpy.ops.wm.open_mainfile(filepath=str(ROOT / "WhiteDragon.blend"), load_ui=False)
-    assert bpy.context.scene.camera is not None
-    assert len(bpy.data.cameras) == 6
+    assert bpy.context.scene.camera.name == "Full figure"
+    assert set(bpy.data.cameras.keys()) == {
+        "Full figure",
+        "Portrait",
+        "Face detail",
+        "Front",
+        "Profile",
+        "Back",
+        "Three-quarter",
+    }
+    for group in ["Hands", "Wings", "Tail", "Skirt", "Shoes", "Back hair"]:
+        assert bpy.data.collections[group].objects, group
     assert all(
         i.packed_file or i.type not in {"IMAGE", "MULTILAYER"} or i.source == "GENERATED"
         for i in bpy.data.images
     )
     expected = measure(True)
+    low = np.min([entry[2].min(0) for entry in expected.values()], axis=0)
+    high = np.max([entry[2].max(0) for entry in expected.values()], axis=0)
+    assert abs(low[2]) < 1e-5 and high[2] > 1.5, (low, high)
+    assert low[0] < -0.52 and high[0] > 0.52, (low, high)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(ROOT / "WhiteDragon.glb"))
     actual = measure(False)
@@ -63,7 +77,7 @@ def main():
         np.testing.assert_allclose(entry[2], candidate[2], atol=1e-6, err_msg=name)
         np.testing.assert_allclose(entry[3], candidate[3], atol=0.56 / 255, err_msg=name)
     v, t = map(sum, zip(*(r[:2] for r in actual.values()), strict=True))
-    print(f"Blender and glTF match: {len(actual)} objects, {v} points, {t} triangles, bounds and colors")
+    print(f"Blender and glTF match: {len(actual)} objects, {v} points, {t} triangles, positions and colors")
 
 
 if __name__ == "__main__":

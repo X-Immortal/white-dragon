@@ -1,4 +1,4 @@
-"""Write the painted study as a standalone glTF file and retain quad topology for Blender."""
+"""Write the painted figure as a standalone glTF file and retain quad topology for Blender."""
 
 import json
 import struct
@@ -6,11 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
-from mesh import Finish, Sculpture
+from mesh import GROUND, Finish, Sculpture
 
 UNIT = 0.00036
-GROUND = 1344
-CREDIT = "Character design by ZipZipPipe / GPT white dragon. Fan-made 3D portrait."
+CREDIT = "Character design by ZipZipPipe / GPT white dragon. Fan-made full-body model."
 SOURCE = "https://www.bilibili.com/opus/1238613841710940181"
 
 

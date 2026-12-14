@@ -5,7 +5,8 @@ from base64 import b64encode
 from hashlib import sha256
 from pathlib import Path
 
-from export import GROUND, UNIT
+from export import UNIT
+from mesh import GROUND
 
 SRC = Path(__file__).resolve().parent
 ROOT = SRC.parent

@@ -62,6 +62,8 @@ def shade_vertices(mesh, ambient):
     for f in [Finish.HAIR, Finish.HORN, Finish.SILK]:
         selected = style == f
         c[selected] = white[selected]
+    silk = style == Finish.SILK
+    c[silk] = mix(c[silk], mesh[silk, 6:9], 0.34)
     hair = style == Finish.HAIR
     hair_shade = 0.116 * shade + 0.113 * deep + 0.49 * occlusion
     shimmer = smooth(0.33, 0.85, lit) * smooth(0.55, 0.02, occlusion)
@@ -94,7 +96,7 @@ flat out float style;
 out float depth;
 void main(){
     vec3 p=rotation*(point-pivot);
-    gl_Position=vec4(p.xy/size,-p.z/1600.,1.);
+    gl_Position=vec4(p.xy/size,-p.z/5000.,1.);
     norm=normal;
     base=pigment;
     style=finish;
@@ -171,21 +173,26 @@ class Renderer:
         """Cosine-weighted skylight and a broad softbox, integrated in object space."""
         ctx = self.ctx
         mesh = self.packed
+        # Centre the entire figure in the depth atlas for every light direction.
+        vertices = mesh[:, :3]
+        position = vertices - (vertices.min(axis=0) + vertices.max(axis=0)) * 0.5
+        radius = float(np.linalg.norm(position, axis=1).max() + 8)
         p = ctx.program(
             vertex_shader="""
             #version 430
             in vec3 pt;
             uniform mat3 basis;
+            uniform float radius;
             void main(){
-                gl_Position=vec4((basis*pt)*vec3(.001,.001,-.001),1.);
+                gl_Position=vec4((basis*pt)*vec3(1.,1.,-1.)/radius,1.);
             }""",
             fragment_shader="#version 430\n void main(){}",
         )
-        texture = ctx.depth_texture((2048, 2048))
+        texture = ctx.depth_texture((4096, 4096))
         texture.compare_func = ""
         fb = ctx.framebuffer(depth_attachment=texture)
-        position = ctx.buffer(mesh[:, :3].copy())
-        vao = ctx.vertex_array(p, [(position, "3f", "pt")], self.index)
+        vbo = ctx.buffer(position)
+        vao = ctx.vertex_array(p, [(vbo, "3f", "pt")], self.index)
         rays = ctx.compute_shader("""
             #version 430
             layout(local_size_x=128) in;
@@ -195,21 +202,23 @@ class Renderer:
             uniform mat3 basis;
             uniform sampler2D depthMap;
             uniform bool direct;
+            uniform float radius;
             void main(){
                 int i=int(gl_GlobalInvocationID.x);
                 if(i>=inputVerts.length())return;
                 vec3 n=(basis*inputVerts[i].n.xyz);
                 if(n.z<0.)return;
                 vec3 q=basis*inputVerts[i].p.xyz+n*1.3;
-                vec2 uv=q.xy*.0005+.5;
-                float z=1000.-textureLod(depthMap,uv,0.).x*2000.;
+                vec2 uv=q.xy/(2.*radius)+.5;
+                float z=radius*(1.-2.*textureLod(depthMap,uv,0.).x);
                 float d=z-q.z;
                 float shadow=smoothstep(.65,2.,d);
                 if (direct)light[i].zw+=vec2((1.-shadow)*n.z,1.);
                 else light[i].xy+=vec2(shadow*(1.-smoothstep(6.,175.,d)),1.)*n.z;
             }""")
         vec = np.zeros((len(mesh), 8), "f")
-        vec[:, :3] = mesh[:, :3]
+        vec[:, :3] = position
+        p["radius"] = rays["radius"] = radius
         vec[:, 4:7] = mesh[:, 3:6]
         params = ctx.buffer(vec)
         output = ctx.buffer(np.zeros((len(mesh), 4), "f"))
@@ -234,7 +243,7 @@ class Renderer:
             rays.run((len(mesh) + 127) // 128, 1, 1)
             ctx.memory_barrier()
         total = np.frombuffer(output.read(), dtype="f").reshape(-1, 4)
-        for resource in [vao, fb, texture, params, output, rays, p, position]:
+        for resource in [vao, fb, texture, params, output, rays, p, vbo]:
             resource.release()
         return total[:, ::2] / np.maximum(0.01, total[:, 1::2])
 
@@ -260,7 +269,7 @@ class Renderer:
             t.repeat_x = t.repeat_y = False
         f.use()
         ctx.enable_only(gl.DEPTH_TEST)
-        f.clear(0, 0, 0, -1400)
+        f.clear(0, 0, 0, -6000)
         m = camera(yaw, pitch)
         self.prog["rotation"].write(m.T.copy())
         self.prog["pivot"] = (center[0], 600 - center[1], center[2])

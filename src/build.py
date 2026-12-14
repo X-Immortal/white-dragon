@@ -1,28 +1,42 @@
-"""Build the head study, shaded geometry and proof views from a single set of surfaces."""
+"""Build the standing figure and export the same painted surfaces for Blender and glTF."""
 
 import argparse
 from pathlib import Path
 from time import perf_counter
 
-from bust import bust
+from arms import arms
+from bodice import bodice
 from export import serialize
 from face import head
 from hair import hair
 from horns import horns
+from jewelry import jewelry
+from legs import legs
 from mesh import Sculpture
 from ornaments import pin
 from render import Renderer
+from skirt import skirt
+from sleeves import sleeves
+from tail import tail
+from wings import wings
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def sculpt():
+def sculpt() -> Sculpture:
     model = Sculpture()
     head(model)
     hair(model)
     horns(model)
     pin(model)
-    bust(model)
+    bodice(model)
+    arms(model)
+    legs(model)
+    skirt(model)
+    sleeves(model)
+    wings(model)
+    tail(model)
+    jewelry(model)
     return model
 
 

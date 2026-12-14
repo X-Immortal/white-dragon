@@ -1,20 +1,23 @@
-# 白龙娘 · 三维肩像
+# 白龙娘 · 三维全身模型
 
-角色原设出自 ZipZipPipe 的 [GPT 三视图](https://www.bilibili.com/opus/1238613841710940181)。这是一座静态肩像，后发在肩下收束，展示底座可单独隐藏。模型不含全身、骨骼或表情绑定。
+角色原设出自 ZipZipPipe 的 [GPT 三视图](https://www.bilibili.com/opus/1238613841710940181)。模型采用双翼展开的站姿，长发垂至腰后，带鳞片的龙尾从裙摆后方卷起。服装遮住的躯干做了简化，模型未绑定骨骼和表情。
 
 ![白龙娘正面、侧面和背面](renders/three-views.png)
 
 ## 查看模型
 
-双击 [WhiteDragon.html](WhiteDragon.html)，用支持 WebGL 2 的 Chrome 或 Edge 打开。模型、原画和渲染程序都在这个文件内，离线即可查看。静态图另有[肖像](renders/portrait.png)和[脸部特写](renders/face.png)。
+用支持 WebGL 2 的 Chrome 或 Edge 打开 [WhiteDragon.html](WhiteDragon.html)。文件内含模型、原画和渲染程序，可直接离线查看。静态图另有[全身](renders/full.png)、[肖像](renders/portrait.png)和[脸部特写](renders/face.png)。
 
+- 默认显示全身。按 `1` 至 `6` 依次切换全身、正面、侧面、背面、肖像和特写。
 - 拖动旋转，右键拖动平移，滚轮缩放。双击画面或按 `0` 恢复当前预设视角。
-- 按 `C` 切换「对照原图」，从正面、侧面、背面中选一个角度。拖动和缩放会同时作用于两幅画面。
+- 按 `C` 切换「对照原图」，从正面、侧面、背面中选择角度。拖动和缩放会同时作用于两幅画面。点「头部对照」可在全身和头部之间切换。
 - 按 `M` 切换白模，按 `F` 切换全屏。点击相机图标可保存当前角度的透明背景 PNG。
 
 ## 编辑模型
 
-在 Blender 中打开 [WhiteDragon.blend](WhiteDragon.blend)。工程按部位组织四边面网格，底座在 `Display` 集合。默认相机为 `Portrait`，按 `F12` 渲染。另有脸部特写、正面、侧面、背面和四分之三视角相机。
+在 Blender 中打开 [WhiteDragon.blend](WhiteDragon.blend)。工程按部位组织四边面网格，`Hair`、`Costume` 和 `Jewellery` 集合分别存放头发、服装和首饰，`Dragon` 集合存放龙翼和龙尾。
+
+按 `F12` 可用默认相机 `Full figure` 渲染全身。另有肖像、脸部特写、正面、侧面、背面和四分之三视角相机。
 
 网格的 `Pigment` 属性保存底色，`Portrait` 保存含明暗的顶点色。[WhiteDragon.glb](WhiteDragon.glb) 使用后者和 `KHR_materials_unlit`。预览页另行计算轮廓线和高光，因此不同查看器的线条与光泽会有差异。
 

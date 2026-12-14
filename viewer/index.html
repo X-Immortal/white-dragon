@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>白龙娘 · 3D 肩像</title>
+<title>白龙娘 · 3D 全身模型</title>
 <style>__STYLE__</style>
 </head>
 <body>
@@ -52,17 +52,19 @@
     <div id="shadow"></div>
     <canvas tabindex="0" aria-label="拖动旋转，滚轮缩放。也可以用方向键旋转，用加减键缩放，按 0 复位。"></canvas>
     <p class="tag">模型</p>
-    <div id="status" role="status">正在打开肩像…</div>
+    <div id="status" role="status">正在打开全身模型…</div>
   </section>
 </main>
 <footer>
   <p class="help" id="hint">拖动旋转　滚轮缩放　右键平移</p>
   <nav aria-label="切换视角">
-    <button data-pose="portrait" aria-pressed="true">肖像</button>
+    <button data-pose="whole" aria-pressed="true">全身</button>
     <button data-pose="front" aria-pressed="false">正面</button>
     <button data-pose="profile" aria-pressed="false">侧面</button>
     <button data-pose="back" aria-pressed="false">背面</button>
+    <button data-pose="portrait" aria-pressed="false">肖像</button>
     <button data-pose="detail" aria-pressed="false">特写</button>
+    <button id="head" aria-pressed="false" title="在全身和头部对照之间切换">头部对照</button>
   </nav>
   <div class="zoom">
     <button id="minus" aria-label="缩小" title="缩小 (-)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
