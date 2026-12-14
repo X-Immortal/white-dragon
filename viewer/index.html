@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>白龙娘 · 3D 肩像</title>
+<style>__STYLE__</style>
+</head>
+<body>
+<header>
+  <div class="identity">
+    <svg class="seal" viewBox="-32 -32 64 64" fill="none" stroke="currentColor" aria-hidden="true">
+      <path stroke-width="2" d="M-9 5Q-28-4-21-25Q-20-15-11-10L-6-8M9 5Q28-4 21-25Q20-15 11-10L6-8"/>
+      <path stroke-width="1.3" d="M-24-3Q-16 12-6 11L0 25L6 11Q16 12 24-3M0-18V-25M0 13V6"/>
+      <path fill="currentColor" stroke="none" d="M0-15Q1-4 11-3Q1-2 0 9Q-1-2-11-3Q-1-4 0-15"/>
+    </svg>
+    <div><h1>白龙娘</h1><p>原设 <span>ZipZipPipe</span></p></div>
+  </div>
+  <div class="tools">
+    <button id="compare" aria-label="对照原图" aria-pressed="false" title="并排对照三视图 (C)">
+      <svg viewBox="0 0 24 24"><path d="M12 2v20M9 5H4q-1 0-1 1v12q0 1 1 1h5M15 5h5q1 0 1 1v12q0 1-1 1h-5M6 10v4M18 10v4"/></svg>
+      <span>对照原图</span>
+    </button>
+    <button id="clay" aria-label="白模" aria-pressed="false" title="查看白模 (M)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor" stroke="none"/></svg>
+      <span>白模</span>
+    </button>
+    <button id="save" aria-label="保存透明 PNG" title="保存当前模型视角为透明 PNG">
+      <svg viewBox="0 0 24 24"><path d="M4 7h4l1.5-3h5L16 7h4a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2z"/><circle cx="12" cy="13" r="4"/></svg>
+    </button>
+    <button id="full" aria-label="全屏" title="全屏 (F)">
+      <svg viewBox="0 0 24 24"><path d="M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5"/></svg>
+    </button>
+  </div>
+</header>
+<main>
+  <section id="sheet" aria-label="三视图原画" hidden>
+    <div class="paper"><img id="reference" alt="ZipZipPipe 绘制的白龙娘三视图" draggable="false"></div>
+    <p class="tag">原画</p>
+  </section>
+  <section id="stage" aria-label="白龙娘模型">
+    <div id="orbit" aria-hidden="true">
+      <svg viewBox="-500 -500 1000 1000" fill="none" stroke="currentColor">
+        <circle r="451" stroke-opacity=".23" stroke-width="1"/>
+        <circle r="467" stroke-opacity=".38" stroke-width="3" stroke-dasharray="1 23.451"/>
+        <path id="glint" d="M0-20Q1-1 10 0Q1 1 0 20Q-1 1-10 0Q-1-1 0-20" transform="translate(451 0)" fill="currentColor" stroke="none"/>
+        <use href="#glint" transform="rotate(180)"/>
+        <path d="M-418-211A468 468 0 0 1-273-380M418-211A468 468 0 0 0 273-380M-418 211A468 468 0 0 0-273 380M418 211A468 468 0 0 1 273 380" stroke-opacity=".42"/>
+      </svg>
+    </div>
+    <div id="shadow"></div>
+    <canvas tabindex="0" aria-label="拖动旋转，滚轮缩放。也可以用方向键旋转，用加减键缩放，按 0 复位。"></canvas>
+    <p class="tag">模型</p>
+    <div id="status" role="status">正在打开肩像…</div>
+  </section>
+</main>
+<footer>
+  <p class="help" id="hint">拖动旋转　滚轮缩放　右键平移</p>
+  <nav aria-label="切换视角">
+    <button data-pose="portrait" aria-pressed="true">肖像</button>
+    <button data-pose="front" aria-pressed="false">正面</button>
+    <button data-pose="profile" aria-pressed="false">侧面</button>
+    <button data-pose="back" aria-pressed="false">背面</button>
+    <button data-pose="detail" aria-pressed="false">特写</button>
+  </nav>
+  <div class="zoom">
+    <button id="minus" aria-label="缩小" title="缩小 (-)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="reset" aria-label="复位" title="恢复当前预设视角 (0)">100%</button>
+    <button id="plus" aria-label="放大" title="放大 (+)"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  </div>
+</footer>
+<script id="mesh-data" type="application/octet-stream">__GLB__</script>
+<script id="sheet-data" type="application/octet-stream">__SHEET__</script>
+<script>__SCRIPT__</script>
+</body>
+</html>
