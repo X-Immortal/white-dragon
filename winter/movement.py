@@ -1,6 +1,6 @@
 """Rotations and arm articulation in character space."""
 
-from math import cos, exp, radians, sin
+from math import cos, radians, sin
 
 import numpy as np
 from binding import CLAVICLE, DIGITS, ELBOW, FORWARD, HAND, LEFT, SHOULDER, WRIST, axes
@@ -19,10 +19,6 @@ L2 = np.linalg.norm(LOWER)
 def ease(t, a, b):
     f = min(1, max(0, (t - a) / (b - a)))
     return f * f * (3 - 2 * f)
-
-
-def bump(t, at, width):
-    return exp(-(((t - at) / width) ** 2))
 
 
 def between(t, a, b, c, d):
@@ -62,14 +58,6 @@ def swing(a, b):
     i, j, k = np.cross(a, b)
     cross = np.array([[0, -k, j], [k, 0, -i], [-j, i, 0]])
     return LEFT + cross + cross @ cross / max(1e-8, 1 + a @ b)
-
-
-def wave(t):
-    return between(t, 1.87, 2.84, 3.82, 4.73)
-
-
-def catch(t):
-    return between(t, 4.41, 5.6, 8.58, 9.68)
 
 
 # Rest orientations differ slightly across the joint.

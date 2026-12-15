@@ -4,21 +4,10 @@ from math import sin
 
 import numpy as np
 from binding import HAND, LEFT, SIDES, UP, Joint
-from exposures import ARM, CHEST, FINGERS, HEAD
-from movement import (
-    FPS,
-    LENGTH,
-    between,
-    bump,
-    catch,
-    curls,
-    rot,
-    solve_arm,
-    swing,
-    wave,
-)
+from exposures import ARM, CHEST, FACE, FINGERS, HEAD
+from movement import FPS, LENGTH, between, curls, rot, solve_arm, swing
 
-from mesh import unit
+from mesh import smooth, unit
 
 TIMES = np.arange(FPS * LENGTH) / FPS
 
@@ -62,8 +51,7 @@ def core(i):
         right = side == "R"
         pose = 0 if right else i
         clav, u, f, r, hand = solve_arm(ARM[pose])
-        armroll = 2.5 * sin(2.23 * t + 0.31)
-        settle = rot(armroll - 4 * catch(t), 0, 2 + 1.8 * wave(t)) if right else LEFT
+        settle = rot(ARM["swingR"][i], 0, ARM["shrugR"][i]) if right else LEFT
 
         def add(name, matrix, side=side, mirror=mirror):
             rotations[name + "." + side] = mirror @ matrix @ mirror
@@ -77,8 +65,7 @@ def core(i):
             for n, angles in enumerate(local, 1):
                 add(f"{digit}.{n}", HAND @ rot(*angles) @ HAND.T)
         p = t + sign * 0.073
-        ear = 6.4 * bump(p, 1.23, 0.137) + 4.37 * bump(p, 4.61, 0.21) + 4.8 * bump(p, 8.61, 0.194)
-        add("Ear", rot(0, 2.2 * sin(p * 2.11), ear + 1.24 * sin(3.3 * p)))
+        add("Ear", rot(z=FACE["ear" + side][i]))
 
         def fan(t):
             return 4.2 * between(t, 1.79, 2.87, 4.07, 5.12) + 2.85 * between(t, 6.55, 7.97, 8.54, 9.77)
@@ -113,12 +100,15 @@ def secondary(frames, joints):
             4 + 3.36 * sin(1.8 * t - 0.88), -0.08 * yaw, 3.6 * sin(2 * t - 0.96) + 0.29 * drag[i, 1]
         )
         for side, k in (("L", 1), ("R", -1)):
+            a["Ear." + side] = rot(y=0.22 * lag[i, 1]) @ a["Ear." + side]
             a["Lock." + side] = rot(
                 -0.63 * pitch + 0.28 * lag[i, 0] + 1.56 * sin(3.7 * t + k),
                 0,
                 -0.63 * tilt + 0.21 * lag[i, 1] - 3.3 * gust + 1.46 * sin(3.7 * t + k),
             )
 
+    raised_wrist = smooth(-1150, -330, ARM["wristY"]) * smooth(-90, 30, ARM["roll"])
+    sleeve_lift = list(damped(raised_wrist, 15, 0.82))
     for side, mirror in SIDES:
         raised = side == "L"
         supports = []
@@ -140,7 +130,7 @@ def secondary(frames, joints):
             # The longer panel takes more time to follow the elbow than the cuff.
             pull = cloth[i]
             t = TIMES[i]
-            lift = wave(t) if raised else 0.0
+            lift = sleeve_lift[i] if raised else 0.0
             fold = rot(
                 0.055 * pull[2] + 3 * sin(2.7 * t) + 8 * lift,
                 0,
