@@ -45,7 +45,7 @@ def armature(joints):
             label = "Hair and jewellery"
         elif group in ["Wing", "Fan", "Elbow", "Tail"]:
             label = "Wings and tail"
-        elif group in ["Sleeve", "Train", "Charm"]:
+        elif group in ["Sleeve", "Train", "Charm", "CharmSilk", "Chain", "Fringe"]:
             label = "Sleeves"
         else:
             label = "Body"

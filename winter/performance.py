@@ -23,24 +23,72 @@ def damped(goal, frequency, drag):
         yield x.copy()
 
 
-def pendulum(anchors, length, friction):
-    # A constrained bob in drawing units. Sample the support at 120 Hz and
-    # keep just the tangential velocity after projecting onto the chain.
-    direction = -UP
+def slide(direction, normal, limit):
+    """Limit the angle of a hanging link against the outer face of its sleeve."""
+    depth = np.dot(direction, normal)
+    if depth >= limit:
+        return direction
+    tangent = unit(direction - normal * depth)
+    return limit * normal + np.sqrt(1 - limit**2) * tangent
+
+
+def pendulum(anchors, length, friction, stops=None):
+    # Sample the support and its moving contact plane at 240 Hz.
+    direction = -UP if stops is None else slide(-UP, *stops[0])
     tip = anchors[0] + length * direction
     last = anchors[0]
     speed = np.zeros(3)
     dt = 1 / (4 * FPS)
-    for anchor in anchors:
+    for i, anchor in enumerate(anchors):
         for step in range(4):
-            pivot = last + (anchor - last) * (step + 1) * 0.25
+            t = (step + 1) * 0.25
+            pivot = last + (anchor - last) * t
             q = tip + speed * dt - 27250 * UP * dt * dt
             direction = unit(q - pivot)
+            if stops is not None:
+                a, lo = stops[max(0, i - 1)]
+                b, hi = stops[i]
+                direction = slide(direction, unit(a + t * (b - a)), lo + t * (hi - lo))
             new = pivot + length * direction
             speed = (new - tip) * (1 - dt * friction) / dt
             tip = new
         last = anchor
         yield direction
+
+
+def pendants(frames, joints, side, mirror, poses):
+    """The upper-arm chain and bracelet each carry a separate silk tassel."""
+    radius = joints["Radius." + side]
+    axis = unit(radius.tip - radius.head)
+    offset = joints["Charm." + side].head - radius.tip
+    outward = unit(offset - axis * np.dot(axis, offset))
+    for links in (("Chain.", "Fringe."), ("Charm.", "CharmSilk.")):
+        pivot = joints[links[0] + side]
+        base = np.array([m[pivot.parent] for m in poses])
+        anchors = (base @ [*pivot.head, 1])[:, :3]
+        parent = base[:, :3, :3]
+        if links[0] == "Charm.":
+            # The cord rides over the fur on the way up and the thumb on the way down.
+            normals = parent @ outward
+            lowered = smooth(-0.2, 0.62, (parent @ axis) @ -UP)
+            wrist = np.array([m["Wrist." + side][:3, :3] for m in poses])
+            thumb = wrist @ (mirror @ -HAND[:, 0])
+            normals = unit(normals + lowered[:, None] * (thumb - normals))
+            limits = (0.75 + 0.07 * lowered, 0.12 + 0.36 * lowered)
+        else:
+            normals = parent[:, :, 2]
+            limits = (np.full(len(frames), 0.14),) * 2
+        for link, drag, limit in zip(links, (9.0, 7.0), limits):
+            key = link + side
+            joint = joints[key]
+            rest = joint.tip - joint.head
+            stops = list(zip(normals, limit))
+            free = pendulum(anchors, np.linalg.norm(rest), drag, stops)
+            moved = np.array([swing(rest, direction) for direction in free])
+            for frame, matrix in zip(frames, parent.transpose(0, 2, 1) @ moved):
+                frame[key] = matrix
+            anchors = anchors + moved @ rest
+            parent = moved
 
 
 def core(i):
@@ -111,22 +159,14 @@ def secondary(frames, joints):
     sleeve_lift = list(damped(raised_wrist, 15, 0.82))
     for side, mirror in SIDES:
         raised = side == "L"
-        supports = []
-        shoulders = []
-        for sample in frames:
-            posed = transforms(sample, joints, ["Radius." + side])
-            for target, joint in [(supports, "Charm."), (shoulders, "Sleeve.")]:
-                j = joints[joint + side]
-                target.append((posed[j.parent] @ [*j.head, 1])[:3])
-        supports = np.array(supports)
-        leads = np.array(shoulders)
+        posed = [transforms(sample, joints, ["Wrist." + side]) for sample in frames]
+        pendants(frames, joints, side, mirror, posed)
+        sleeve = joints["Sleeve." + side]
+        leads = np.array([(m[sleeve.parent] @ [*sleeve.head, 1])[:3] for m in posed])
         strain = leads - np.array(list(damped(leads, 8.5, 0.67)))
         cloth = np.array(list(damped(strain, 9.7, 0.73)))
-        for i, direction in enumerate(pendulum(supports, 139, 5.8)):
-            a = frames[i]
+        for i, a in enumerate(frames):
             absolute = a["Chest"] @ a["Clavicle." + side] @ a["Arm." + side]
-            fore = absolute @ a["Forearm." + side] @ a["Radius." + side]
-            a["Charm." + side] = fore.T @ swing(-UP, direction)
             # The longer panel takes more time to follow the elbow than the cuff.
             pull = cloth[i]
             t = TIMES[i]

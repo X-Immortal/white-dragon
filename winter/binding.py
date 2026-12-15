@@ -19,6 +19,7 @@ ELBOW = np.array([446.0, -858.0, -38.0])
 WRIST = np.array([716.0, -1336.0, -45.0])
 CLAVICLE = np.array([51.0, -325.0, 21.0])
 BANGLE = arm(-1.14, 1943, 11) * [1, -1, 1] + [0, 600, 0]
+KNOT = BANGLE + [-10, -62, 6]
 
 
 def axes(direction, palm):
@@ -80,7 +81,10 @@ def bones():
         bone("Forearm", "Arm." + side, ELBOW, WRIST)
         bone("Radius", "Forearm." + side, ELBOW, WRIST)
         bone("Wrist", "Radius." + side, WRIST, WRIST + HAND[:, 1] * 146)
-        bone("Charm", "Radius." + side, BANGLE, BANGLE - UP * 118)
+        bone("Charm", "Radius." + side, BANGLE, KNOT)
+        bone("CharmSilk", "Charm." + side, KNOT, KNOT + [-4, -76, 6])
+        bone("Chain", "Arm." + side, [357, -613, 121], [377, -674, 130])
+        bone("Fringe", "Chain." + side, [377, -674, 130], [386, -775, 144])
         bone("Sleeve", "Arm." + side, ELBOW, ELBOW - UP * 1010)
         bone("Train", "Sleeve." + side, ELBOW - UP * 1010, ELBOW - UP * 2044)
         bone("Ear", "Head", [163, -7, -29], [347, 8, -65])
@@ -165,11 +169,26 @@ def weights(group, points, hand_edges=None):
     if group == "Hands":
         return paired(hand_weights(pos, hand_edges))
     if group == "Bracelets":
+        if y.min() > 2025:
+            return paired({"CharmSilk": 1.0})
         return paired({"Charm" if y.max() > 1990 else "Radius": 1.0})
+    if group == "Sleeve pendants":
+        if y.min() > 1273:
+            return paired({"Fringe": 1.0})
+        if y.min() > 1218:
+            return paired({"Chain": 1.0})
+        if y.max() > 1250:
+            # Only the cord crosses the pivot below the second stone.
+            free = smooth(1203, 1225, y)
+            return paired({"Arm": 1 - free, "Chain": free})
+        return paired({"Arm": 1.0})
+    if group == "Winter" and y.max() < 1210:
+        # Keep the fur ring round as the shoulder rolls under it.
+        return paired({"Arm": 1.0})
     if group in {"Arms", "Winter"}:
         neck = smooth(799, 693, y)
         clav = smooth(793, 939, y) * smooth(77, 240, abs(x))
-        upper = smooth(953, 1148, y)
+        upper = smooth(953, 1148, y) if group == "Arms" else np.ones_like(y)
         hinge = smooth(-112, 119, fore_pos)
         twist = smooth(21, 448, fore_pos)
         wrist = 0.76 * smooth(504, 571, fore_pos)
@@ -186,7 +205,7 @@ def weights(group, points, hand_edges=None):
                 }
             ),
         }
-    if group in {"Sleeves", "Sleeve knots", "Armlets", "Sleeve pendants"}:
+    if group in {"Sleeves", "Sleeve knots"}:
         hang = smooth(1350, 1715, y)
         fall = smooth(2170, 2945, y)
         return paired({"Arm": 1 - hang, "Sleeve": hang * (1 - fall), "Train": fall})

@@ -77,7 +77,8 @@ def solve_arm(pose):
     along = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
     elbow = start + axis * along + unit(pole - axis * (axis @ pole)) * np.sqrt(L1**2 - along**2)
     u, f = unit(elbow - start), unit(wrist - elbow)
-    up = axes(u, f + 0.51 * FORWARD) @ axes(UPPER, FORWARD).T
+    # Turn the upper arm about its own axis without moving the elbow or wrist.
+    up = axes(u, f + 0.51 * FORWARD) @ rot(y=pose["upperRoll"]) @ axes(UPPER, FORWARD).T
     hinge = axes(f, np.cross(u, f))
     # Pronation follows the radius. Bend the wrist in the rotated palm frame.
     palm = hinge @ rot(y=pose["roll"])

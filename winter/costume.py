@@ -60,7 +60,8 @@ def sleeve(model):
     model.group = "Winter"
     a = angles(140)
     t = samples(167)
-    h = 1102 + 815 * t
+    # Overlap the fur on the inside, including on the high side of the arm.
+    h = 1066 + 851 * t
     crease = sin(6 * a + 0.029 * h) + 0.47 * sin(12 * a - 0.023 * h)
     r = 15 + 4.7 * sin(pi * t) + crease * (1 + 2.5 * sin(pi * t))
     r += 12 * bell(h, 1440 + 24 * cos(a), 71) + 7 * bell(h, 1823 + 9 * sin(4 * a), 34)
@@ -77,7 +78,7 @@ def sleeve(model):
     model.surface("Winter sleeve", arm(a, h, r), color, Finish.SILK, loop=True)
     for i in (152, 154, 160):
         border(model, "Filigree", arm(a, h[i], r[i] + 1.2)[0], 1.8, "dbdafa", Finish.SILVER, True)
-    pelt(model, 1071, 1.16, 7081)
+    pelt(model, 1082, 1.16, 7081)
     pelt(model, 1872, 0.68, 3185)
     model.reflect(0)
 
@@ -103,7 +104,7 @@ def pattern(obj, group, points):
         scroll = bell(cos(0.113 * x - 0.024 * y) + cos(0.081 * z + 0.097 * y), 0.0, 0.28)
         satin = mix("f4f3ff", "9d99c3", 0.25 + 0.19 * sin(0.06 * x + 0.014 * y) ** 2 + 0.22 * scroll)
         c = mix(look.read(mesh), linear(satin), w)
-    elif group in {"Sleeves", "Armlets"}:
+    elif group == "Sleeves":
         if obj.name.startswith(("Pale seam", "Turned hem", "Cuff piping", "Thread", "Frill")):
             return
         c = look.read(mesh) * [0.103, 0.093, 0.171]
@@ -118,9 +119,11 @@ def prepare(scene):
         if obj.type != "MESH":
             continue
         group = obj.users_collection[0].name
-        if group == "Sleeves" and obj.name.startswith(("Inner cuff", "Turned edge", "Thread ·")):
+        if group == "Armlets" or (
+            group == "Sleeves" and obj.name.startswith(("Inner cuff", "Turned edge", "Thread ·"))
+        ):
             bpy.data.objects.remove(obj, do_unlink=True)
-        elif group in {"Arms", "Torso", "Sleeves", "Armlets"}:
+        elif group in {"Arms", "Torso", "Sleeves"}:
             pattern(obj, group, vertices(obj))
     model = Sculpture()
     sleeve(model)
