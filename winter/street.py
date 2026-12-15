@@ -97,6 +97,10 @@ def shop(batch, light, x, y, width, storey, rng):
             for h in (-0.716, -0.168, 0.322, 0.712):
                 block(dx + 0.043, dy, level + h * room, 0.09, u, 0.033, timber)
             if level < 2 and rng.random() < 0.56:
+                # Leave the two windows directly behind the wave unlit so
+                # a bright disk never becomes part of the finger silhouette.
+                if x < 0 and 8.4 < y + dy < 12:
+                    continue
                 light.ellipse(
                     (x + v * 0.225, y + dy, level + 0.078), (0.032, 0.041, 0.079), [3.56, 1.316, 0.389]
                 )

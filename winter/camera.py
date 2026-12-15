@@ -36,7 +36,7 @@ def blend(f, a, b):
 
 
 def snowfall(t, hand):
-    """The crystal touches the palm and then follows it until the exhale."""
+    """The crystal settles just above the palm and follows it until the exhale."""
     fall = curve(
         t,
         (3.84, 557, 1010, 467),
@@ -116,8 +116,8 @@ def position(t, focus, hand):
             center,
             0.588 - 0.128 * f,
             0.214 - 0.052 * f,
-            -63 + 19 * f,
-            13.3 + 5.6 * f,
+            -56.5 + 12 * f,
+            7.5 + 2.0 * f,
             0.018,
             -3 + 0.79 * f,
             8.4,
@@ -185,9 +185,13 @@ def animate(scene, cam, day, eyes, hands):
     for path, data in zip(("lens", "shift_x", "dof.aperture_fstop", "dof.focus_distance"), values[6:]):
         keys(cam.data, path, data, times, "Optics")
     keys(day, "energy", light, numbers, "Bounce")
-    shader = bpy.data.materials["Frost · Face"].node_tree
-    control = shader.nodes["Snow light"].outputs[0]
-    keys(shader, control.path_from_id("default_value"), light, numbers, "Bounce")
+    for material in bpy.data.materials:
+        if not material.name.startswith("Frost · ") or not material.node_tree:
+            continue
+        shader = material.node_tree
+        if "Snow light" in shader.nodes:
+            control = shader.nodes["Snow light"].outputs[0]
+            keys(shader, control.path_from_id("default_value"), light, numbers, "Bounce")
     scene.render.use_motion_blur = True
     scene.render.motion_blur_shutter = 0.423
     scene.frame_set(1)

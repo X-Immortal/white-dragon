@@ -1,4 +1,4 @@
-"""Cycles shaders for painted porcelain, translucent locks and overcast daylight."""
+"""Cel shading for the character and coloured linework in the winter scene."""
 
 import bpy
 import numpy as np
@@ -47,6 +47,8 @@ class Nodes:
         )
 
     def times(self, a, b):
+        if isinstance(b, (int, float)):
+            b = (b, b, b)
         return self.vector("MULTIPLY", a, b)
 
     def tint(self, a, b, f, label=""):
@@ -73,9 +75,6 @@ class Nodes:
     def gloss(self, color, rough):
         return self.connect(self.node("BsdfAnisotropic"), {"Color": color, "Roughness": rough})
 
-    def toon(self, color, size=0.5, soft=0.06):
-        return self.connect(self.node("BsdfToon", component="DIFFUSE"), {0: color, 1: size, 2: soft})
-
     def finish(self, surface):
         out = self.node("OutputMaterial")
         self.connect(out, {0: surface})
@@ -98,86 +97,141 @@ class Nodes:
         return self.mat
 
 
+# Three values per material, in scene-linear RGB. The coloured terminator
+# separates the lit plane from deep shadow without turning white hair grey.
+PALETTES = {
+    # recess, half tone, light, shadow break, light break
+    "Hair": ((0.147, 0.169, 0.25), (0.377, 0.412, 0.499), (0.694, 0.736, 0.806), -0.15, 0.39),
+    "Horn": ((0.101, 0.117, 0.183), (0.321, 0.361, 0.445), (0.711, 0.718, 0.773), -0.24, 0.35),
+    "Skin": ((0.232, 0.136, 0.192), (0.433, 0.298, 0.33), (0.763, 0.601, 0.564), -0.28, 0.28),
+    "Hand": ((0.369, 0.242, 0.279), (0.552, 0.366, 0.393), (0.724, 0.516, 0.474), 0.044, 0.43),
+    "Silk": ((0.114, 0.136, 0.235), (0.34, 0.359, 0.512), (0.654, 0.666, 0.805), -0.17, 0.32),
+    "Thread": ((0.093, 0.122, 0.208), (0.315, 0.37, 0.545), (0.617, 0.677, 0.85), -0.21, 0.39),
+}
+
+
+def snow_light(sh):
+    light = sh.node("Value", "Snow light")
+    light.name = "Snow light"
+    light.outputs[0].default_value = 0.36
+    return light.outputs[0]
+
+
+def face_shader(sh, base, facing):
+    # Shadow shapes are projected from the actual fringe. A broad fill keeps
+    # the tiny nose and the animated mouth out of the cel threshold.
+    day = snow_light(sh)
+    shade = sh.node("VertexColor", "Fringe cast", layer_name="Fringe shade").outputs[0]
+    shadow = sh.ramp(shade, 0.33, 0.67, label="Fringe edge")
+    light = sh.vector("ADD", (0.385, 0.314, 0.363), sh.times(day, (0.231, 0.189, 0.181)))
+    dark = sh.vector("ADD", (0.203, 0.134, 0.184), sh.times(day, (0.118, 0.095, 0.106)))
+    skin = sh.times(base, sh.tint(light, dark, shadow, "Fringe and jaw"))
+    contour = sh.ramp(facing, 0.14, 0.245, 0.82, 1)
+    return sh.finish(
+        sh.add(sh.emit(sh.times(skin, contour)), sh.diffuse(sh.times(base, (0.055, 0.044, 0.051))))
+    )
+
+
 def character(kind):
     sh = Nodes("Frost · " + kind)
-    normal = sh.node("NewGeometry")
-    n = normal.outputs["Normal"]
-    v = normal.outputs["Incoming"]
+    geo = sh.node("NewGeometry")
+    n = geo.outputs["Normal"]
+    v = geo.outputs["Incoming"]
     facing = sh.vector("DOT_PRODUCT", n, v)
-    base = sh.node("VertexColor", "Paint", layer_name="Portrait").outputs["Color"]
-    pigment = sh.node("VertexColor", "Dye", layer_name="Pigment").outputs["Color"]
-    if kind in {"Eye", "Ink", "Smile"}:
-        if kind == "Eye":
-            glare = sh.node("VertexColor", "Cornea", layer_name="Fire").outputs["Color"]
-            light = sh.vector("ADD", sh.times(base, (0.47, 0.472, 0.6)), glare)
-            return sh.finish(sh.add(sh.emit(light), sh.diffuse(sh.times(base, (0.43, 0.4, 0.48)))))
-        return sh.finish(sh.add(sh.emit(base, 0.68), sh.diffuse(sh.times(base, (0.27, 0.25, 0.28)))))
+    base = sh.node("VertexColor", "Paint", layer_name="Portrait").outputs[0]
+    if kind == "Face":
+        return face_shader(sh, base, facing)
+    if kind == "Eye":
+        glare = sh.node("VertexColor", "Cornea", layer_name="Fire").outputs[0]
+        light = sh.vector("ADD", sh.times(base, (0.673, 0.676, 0.782)), glare)
+        return sh.finish(sh.emit(light))
+    if kind in {"Ink", "Smile"}:
+        return sh.finish(sh.emit(base, 0.77))
+    dye = sh.node("VertexColor", "Dye", layer_name="Pigment").outputs[0]
     if kind in {"Silver", "Crystal", "Enamel"}:
-        reflection = sh.gloss(sh.times(pigment, (0.51, 0.54, 0.59)), 0.19 if kind == "Crystal" else 0.25)
-        shade = sh.tint(base, pigment, 0.4)
-        matte = sh.toon(sh.times(shade, (0.49, 0.51, 0.62)), 0.49, 0.09)
-        fill = sh.times(base, (0.185, 0.17, 0.31))
-        return sh.finish(sh.add(sh.emit(fill), matte, reflection))
-    # Pigment controls colour in direct light, the portrait bake retains contact
-    # shadows beneath overlapping strands and embroidery under the awning.
-    data = {
-        "Face": ((0.249, 0.161, 0.191), 0.71, 0.53, 0.055, 0.145),
-        "Skin": ((0.185, 0.139, 0.194), 0.68, 0.64, 0.075, 0.17),
-        "Hair": ((0.125, 0.146, 0.212), 0.64, 0.54, 0.082, 0.26),
-        "Horn": ((0.064, 0.081, 0.133), 0.49, 0.44, 0.081, 0.34),
-        "Silk": ((0.102, 0.119, 0.173), 0.63, 0.48, 0.087, 0.266),
-        "Thread": ((0.16, 0.153, 0.29), 0.36, 0.48, 0.096, 0.15),
-    }
-    env, direct, angle, soft, blend = data[kind]
-    mixin = sh.tint(base, pigment, blend)
-    sky = sh.vector("DOT_PRODUCT", n, (-0.51, -0.43, 0.746))
-    ramp = sh.ramp(sky, 0.014, 0.28, 0.61, 1, "Open sky")
-    if kind == "Face":
-        ramp = sh.ramp(sky, -0.68, -0.21, 0.71, 1, "Cheek shadow")
-    diffuse = sh.times(mixin, env)
-    edge = sh.ramp(facing, 0.02, 0.29, 0.51, 1, "Contour")
-    dark = sh.times(sh.times(diffuse, ramp), edge)
-    if kind == "Face":
-        # Smooth the diffuse response over the shallow relief of the nose and
-        # lips. Keep the shadow under the fringe, with a broad reflected fill.
-        daylight = sh.node("Value", "Snow light")
-        daylight.name = "Snow light"
-        daylight.outputs[0].default_value = 0.37
-        softbox = sh.times(sh.times(mixin, (0.157, 0.135, 0.117)), daylight.outputs[0])
-        dark = sh.vector("ADD", dark, sh.times(softbox, sh.ramp(facing, 0.12, 0.68, 0.42, 1)))
-        real = sh.diffuse(sh.times(mixin, (0.044, 0.039, 0.036)))
-        broad = sh.connect(
-            sh.node("BsdfToon", component="DIFFUSE"),
-            {0: sh.times(mixin, (0.249, 0.213, 0.189)), 1: 0.56, 2: 0.07, "Normal": (-0.16, -0.902, 0.402)},
-        )
-        # Painting a continuous patch of light across the mouth keeps the fine
-        # lip geometry from casting horizontal bands as the head tilts.
-        shaded = sh.add(sh.emit(dark), real, broad)
-        mask = sh.node("VertexColor", "Soft light", layer_name="Cheeks").outputs["Color"]
-        daylight_fill = sh.times((0.259, 0.217, 0.196), daylight.outputs[0])
-        fill = sh.vector("ADD", (0.285, 0.182, 0.21), daylight_fill)
-        painted = sh.emit(sh.times(base, fill))
-        return sh.finish(sh.connect(sh.node("MixShader"), {0: mask, 1: shaded, 2: painted}))
-    front = sh.times(mixin, sh.ramp(facing, 0.01, 0.17, 0.31, direct))
-    light = sh.toon(front, angle, soft)
-    rim = sh.diffuse(sh.times(mixin, (0.164, 0.177, 0.15)))
-    if kind in {"Hair", "Silk", "Skin", "Horn"}:
-        toward = sh.vector("DOT_PRODUCT", n, (0.962, 0.04, 0.277))
-        radiance = sh.math("MULTIPLY", sh.ramp(toward, 0.73, 0.93), sh.ramp(facing, 0.025, 0.185))
-        gain = {"Hair": 1.16, "Horn": 0.82, "Silk": 0.12, "Skin": 0.098}[kind]
-        if kind == "Hair":
-            exposed = sh.node("VertexColor", "Edge", layer_name="Edge").outputs["Color"]
-            radiance = sh.times(radiance, exposed)
-        dark = sh.vector("ADD", dark, sh.times(radiance, (gain, 0.778 * gain, 0.59 * gain)))
+        reflection = sh.gloss(sh.times(dye, (0.32, 0.37, 0.44)), 0.13 if kind == "Crystal" else 0.21)
+        plane = sh.vector("DOT_PRODUCT", n, (-0.54, -0.679, 0.498))
+        strip = sh.ramp(plane, 0.55, 0.6, 0.21, 0.83)
+        glint = sh.ramp(plane, 0.938, 0.97, 0, 1.51)
+        light = sh.times(base, sh.math("ADD", strip, glint))
+        return sh.finish(sh.add(sh.emit(light), reflection))
+
+    occluded, mid, lit, low, high = PALETTES[kind]
+    diffuse = sh.tint(base, dye, 0.76 if kind == "Hair" else 0.55)
+    key = (-0.124, -0.743, 0.657) if kind == "Hand" else (-0.54, -0.679, 0.498)
+    angle = sh.vector("DOT_PRODUCT", n, key, "Key direction")
+    soft = 0.035
+    if kind == "Hand":
+        # Carry one light plane across the palm through the wave. Let the
+        # changes of direction at the knuckles show on the oblique view.
+        angle = sh.math("ADD", angle, sh.math("MULTIPLY", facing, 0.245))
+        soft = 0.114
+    low_band = sh.ramp(angle, low - soft, low + soft, label="Shadow break")
+    high_band = sh.ramp(angle, high - soft, high + soft, label="Light break")
+    palette = sh.tint(sh.tint(occluded, mid, low_band), lit, high_band, "Cel colours")
+    color = sh.times(diffuse, palette)
+    day = snow_light(sh)
+    ambient = 0.596 if kind == "Hand" else 0.476
+    open_sky = sh.ramp(day, 0.09, 1.67, ambient, 0.89, "Reflected daylight")
+    color = sh.times(color, open_sky)
     if kind == "Hair":
-        ribbon = sh.node("VertexColor", "Ribbon", layer_name="Lustre").outputs["Color"]
-        dark = sh.vector("ADD", dark, sh.times(ribbon, (0.078, 0.082, 0.113)))
-    layers = [sh.emit(dark), light, rim]
-    if kind == "Horn":
-        layers.append(sh.gloss((0.16, 0.145, 0.212), 0.36))
-    elif kind == "Silk":
-        layers.append(sh.gloss((0.012, 0.012, 0.016), 0.58))
-    return sh.finish(sh.add(*layers))
+        stripe = sh.node("VertexColor", "Painted light", layer_name="Lustre").outputs[0]
+        glint = sh.ramp(stripe, 0.42, 0.59)
+        gleam = sh.times(sh.times(glint, high_band), (0.273, 0.258, 0.246))
+        color = sh.vector("ADD", color, sh.times(gleam, open_sky))
+    if kind in {"Hair", "Horn"}:
+        # A world-space cutting plane lets the crown move into the shadow
+        # of the awning as she looks out into the street.
+        level = sh.vector("DOT_PRODUCT", geo.outputs["Position"], (0.143, 0.833, 1))
+        level = sh.math("SUBTRACT", level, sh.math("MULTIPLY", day, 0.052))
+        cover = sh.ramp(level, 1.346, 1.351, label="Awning shadow")
+        dusk = (0.41, 0.47, 0.61) if kind == "Horn" else (0.32, 0.394, 0.527)
+        color = sh.tint(color, sh.times(color, dusk), cover)
+        if kind == "Horn":
+            stripe = sh.ramp(angle, 0.857, 0.905, 0, 0.167)
+            color = sh.vector("ADD", color, sh.times(stripe, (0.88, 0.914, 1)))
+    # Restrict the warm counter-light to short sections of the silhouette.
+    back = sh.vector("DOT_PRODUCT", n, (0.793, 0.422, 0.438))
+    rim = sh.math("MULTIPLY", sh.ramp(back, 0.42, 0.55), sh.ramp(facing, 0.16, 0.366, 1, 0))
+    if kind == "Hair":
+        exposed = sh.node("VertexColor", "Outer locks", layer_name="Edge").outputs[0]
+        rim = sh.times(rim, exposed)
+    gain = {"Hair": 1.18, "Horn": 0.89, "Silk": 0.204, "Thread": 0.19, "Hand": 0.32, "Skin": 0.275}
+    warm = sh.times(sh.times(rim, gain[kind]), (1, 0.735, 0.51))
+    fill = sh.emit(sh.vector("ADD", color, warm))
+    # Keep a small physical response to the blue light travelling with the ice.
+    real = sh.diffuse(sh.times(diffuse, (0.062, 0.121, 0.205) if kind == "Hand" else 0.067))
+    return sh.finish(sh.add(fill, real))
+
+
+def fringe_shade(mesh, points):
+    """Project the locks onto the head in bind space to preserve the drawing through a turn."""
+    from mathutils.bvhtree import BVHTree
+    from studio import vertices
+
+    verts, faces = [], []
+    for obj in bpy.data.collections["Fringe"].objects:
+        if obj.type != "MESH" or obj.name.startswith(("Fine", "Glaze", "Fringe fibre")):
+            continue
+        start = len(verts)
+        verts.extend(vertices(obj).tolist())
+        faces.extend([start + v for v in face.vertices] for face in obj.data.polygons)
+    locks = BVHTree.FromPolygons(verts, faces)
+    x, y, z = points.T
+    shade = np.zeros(len(x))
+    # Subsample the cast edge, then filter over neighbours on the head before
+    # the shader narrows it. This avoids the stairsteps of a binary vertex mask.
+    samples = [(-0.36 + 0.05 * u, -0.365 + 0.05 * v, 1) for u in (-1, 0, 1) for v in (-1, 0, 1)]
+    for i in np.flatnonzero((z > 0) & (y > 360)):
+        shade[i] = sum(locks.ray_cast(points[i], ray, 186)[0] is not None for ray in samples) / len(samples)
+    shade = np.maximum(shade, smooth(134, 103, z) * smooth(696, 751, y))
+    edges = np.empty((len(mesh.edges), 2), "i")
+    mesh.edges.foreach_get("vertices", edges.ravel())
+    a, b = np.concatenate([edges, edges[:, ::-1]]).T
+    count = np.bincount(a, minlength=len(x)).clip(1)
+    for _ in range(4):
+        shade = 0.3 * shade + 0.7 * np.bincount(a, weights=shade[b], minlength=len(x)) / count
+    return np.broadcast_to(shade[:, None], points.shape)
 
 
 def attr(mesh, name, color):
@@ -204,27 +258,25 @@ def paint(obj, group, points, materials):
         blush = 0.33 * bell(abs(x), 105, 48) * bell(y, 641, 29)
         color = mix(read(mesh), pigment, 0.8)
         color = mix(color, linear(np.array([0.921, 0.35, 0.47])), blush)
-        highlight = (abs(x - 1 + 0.16 * (y - 652)) / 5.44) ** 1.3 + (abs(y - 652) / 7.64) ** 1.2
-        color += smooth(1.37, 0.62, highlight)[:, None] * [0.837, 0.765, 0.69]
-        nose = smooth(1.24, 0.42, ((x + 4 - 0.30 * (y - 666)) / 3.79) ** 2 + ((y - 665) / 6.16) ** 2)
-        color *= (1 - 0.148 * nose - 0.048 * bell(x, 0, 14) * bell(y, 733, 4.9))[:, None]
-        mask = smooth(590, 645, y) * smooth(786, 748, y) * smooth(133, 58, abs(x)) * smooth(90, 141, z)
-        mask *= 0.928 - 0.1 * bell(x, 0, 29) * bell(y, 658, 24)
-        attr(mesh, "Cheeks", np.column_stack([mask] * 3))
+        highlight = (abs(x - 1 - 0.145 * (y - 652)) / 6.94) ** 1.31 + (abs(y - 652) / 8.1) ** 1.34
+        color += smooth(1.32, 0.58, highlight)[:, None] * [0.357, 0.322, 0.303]
+        nose = smooth(1.26, 0.35, ((x - 0.21 * (y - 666)) / 3.34) ** 2 + ((y - 666) / 6.16) ** 2)
+        chin = smooth(1.24, 0.75, (abs(x - 1) / 9.2) ** 1.6 + (abs(y - 738) / 2.91) ** 1.2)
+        color *= (1 - 0.183 * nose - 0.117 * chin)[:, None]
+        attr(mesh, "Fringe shade", fringe_shade(mesh, points))
         attr(mesh, "Portrait", color)
         attr(mesh, "Pigment", color)
+    elif group == "Hands":
+        kind = "Hand"
+    elif obj.name.startswith(("Glaze", "Fine strand")) and kind == "Ink":
+        attr(mesh, "Portrait", read(mesh) * (0.52 if obj.name.startswith("Glaze") else 0.556))
     elif kind == "Hair":
-        wave = np.abs(x) + 0.13 * z
-        streak = (
-            16
-            + 15 * np.sin(wave * 0.069)
-            + 9 * np.sin(x * 0.238 + z * 0.13)
-            + 4 * np.sin(z * 0.37 + x * 0.12)
-        )
-        width = 13 + 8 * np.cos(wave * 0.12)
-        level = y - 394 + 0.13 * abs(x) - streak
-        shine = smooth(width + 4, width - 2, abs(level)) * smooth(0.0, 0.59, read(mesh)[:, 0])
-        shine += 0.36 * bell(y, 888 + 38 * np.cos(x * 0.023), 82) * smooth(0.54, 0.959, read(mesh)[:, 0])
+        lock = x - 0.28 * np.sign(x) * (y - 408) + 0.085 * z
+        teeth = 0.5 + np.arcsin(np.cos(0.264 * lock + 1.19 * np.sin(0.135 * lock))) / np.pi
+        level = y - 409 + 0.15 * abs(x) - 4.4 * np.sin(0.093 * lock) - 13 * (teeth - 0.5)
+        width = (2.5 + 23 * teeth) * (0.61 + 0.382 * np.sin(0.102 * lock))
+        shine = smooth(width + 8, width - 8, abs(level)) * smooth(0.27, 0.61, read(mesh)[:, 0])
+        shine += 0.67 * bell(y, 879 + 37 * np.cos(x * 0.023), 17) * smooth(0.58, 0.897, read(mesh)[:, 0])
         attr(mesh, "Lustre", np.broadcast_to(shine[:, None], points.shape))
         exposed = 0.07 + 0.93 * np.maximum(smooth(91, 198, abs(x)), smooth(368, 239, y))
         attr(mesh, "Edge", np.broadcast_to(exposed[:, None], points.shape))
@@ -236,18 +288,19 @@ def paint(obj, group, points, materials):
         dy = y - eye_height(94.6 + side * 0.4, 599.4, side)
         d = np.hypot(dx / 33.8, (dy + 1.75) / 36.4)
         core = read(mesh, "Pigment")
-        iris = mix(core, core**1.48, 0.88 * smooth(1.04, 0.91, d))
-        iris *= 1.0 - 0.25 * smooth(0.97, 1.07, d)[:, None]
+        iris = mix(core, core**1.31, 0.93 * smooth(1.04, 0.91, d))
+        iris *= 1.0 - 0.21 * smooth(0.97, 1.07, d)[:, None]
+        iris *= (1.0 - 0.31 * smooth(-3, -9, dy + 0.002 * dx**2))[:, None]
         fire = np.zeros_like(core)
         for xx, yy, rx, ry, g in [
-            (3.4, -8.9, 3.5, 4.1, 1.82),
+            (3.4, -8.9, 3.25, 3.37, 1.66),
             (10, -7, 1.4, 1.2, 0.59),
             (-side * 31, 8.6, 2.7, 1.61, 0.67),
-            (0, 23, 14, 7, 0.109),
+            (0, 23, 13, 7, 0.065),
         ]:
             q = ((dx - xx) / rx) ** 2 + ((dy - yy) / ry) ** 2
             fire += (smooth(1.36, 0.57, q) * g)[:, None] * [0.94, 0.82, 1.2]
-        fire += np.maximum(0.0, bell(d, 0.62, 0.27) * smooth(-14, 11, dy))[:, None] * [0.073, 0.054, 0.22]
+        fire += np.maximum(0.0, bell(d, 0.65, 0.267) * smooth(-14, 11, dy))[:, None] * [0.059, 0.032, 0.139]
         attr(mesh, "Portrait", iris)
         attr(mesh, "Fire", fire)
     if kind not in materials:
@@ -257,13 +310,18 @@ def paint(obj, group, points, materials):
         obj.visible_shadow = False
 
 
-def silhouette():
-    sh = Nodes("Frost · Linework")
+def silhouette(kind):
+    sh = Nodes("Frost · " + kind + " lines")
     mask = sh.node("NewGeometry").outputs["Backfacing"]
     visible = sh.node("LightPath").outputs["Is Camera Ray"]
     edge = sh.math("MULTIPLY", sh.math("SUBTRACT", 1, mask), visible)
     clear = sh.node("BsdfTransparent").outputs[0]
-    ink = sh.emit((0.025, 0.016, 0.046))
+    dyes = {
+        "Silver": (0.029, 0.026, 0.058),
+        "Face": (0.098, 0.037, 0.059),
+        "Hand": (0.137, 0.052, 0.069),
+    }
+    ink = sh.emit(dyes[kind])
     return sh.finish(sh.connect(sh.node("MixShader"), {0: edge, 1: clear, 2: ink}))
 
 
@@ -271,10 +329,10 @@ def outline(obj, group, ink):
     widths = {
         "Face": 1.22,
         "Ears": 0.91,
-        "Hands": 0.83,
-        "Hair": 0.74,
-        "Fringe": 0.73,
-        "Back hair": 0.8,
+        "Hands": 0.734,
+        "Hair": 1.06,
+        "Fringe": 0.98,
+        "Back hair": 1.1,
         "Underlayer": 0.64,
         "Horns": 0.86,
         "Pearl knot": 0.7,
@@ -292,7 +350,10 @@ def outline(obj, group, ink):
         or obj.name.startswith(("Fine", "Glaze", "Thread", "Fringe fibre", "Tufts"))
     ):
         return
-    obj.data.materials.append(ink)
+    kind = {"Face": "Face", "Ears": "Face", "Hands": "Hand"}.get(group, "Silver")
+    if kind not in ink:
+        ink[kind] = silhouette(kind)
+    obj.data.materials.append(ink[kind])
     line = obj.modifiers.new("Line weight", "SOLIDIFY")
     line.thickness = w * 0.00036
     line.offset = 1.0

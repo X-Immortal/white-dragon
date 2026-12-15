@@ -127,7 +127,7 @@ def bind(scene, joints, facial=None):
     pieces = [o for o in scene.objects if o.type == "MESH"]
     arm = armature(joints)
     paints = {}
-    ink = look.silhouette()
+    ink = {}
     for obj in pieces:
         group = obj.users_collection[0].name
         points = vertices(obj)

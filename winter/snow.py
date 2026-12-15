@@ -105,7 +105,7 @@ def crystal(col, hands):
     ob = bpy.data.objects.new(lamp.name, lamp)
     col.objects.link(ob)
     ob.parent = hero
-    keys(lamp, "energy", power * 0.081, FRAMES, "Light")
+    keys(lamp, "energy", power * 0.299, FRAMES, "Light")
     return points
 
 
