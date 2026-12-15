@@ -234,12 +234,12 @@ def solve_arm(t):
         (2.08, 9, -1, 0),
         (2.39, 22, 4, -4),
         (2.62, 9, 8, 1),
-        (2.88, -7, 10, 1),
-        (3.16, -4, -9, 4),
-        (3.28, -2, -10, 2),
-        (3.54, -4, 10, -3),
-        (3.81, -7, -9, 0),
-        (4.06, 4, 5, 1),
+        (2.88, -5, 11, 3),
+        (3.16, -6, -8, -9),
+        (3.28, -5, -10, -12),
+        (3.54, -3, 11, 1.4),
+        (3.81, -6, -8, -8),
+        (4.06, 4, 5, -2),
         (4.43, 13, 9, -5),
         (4.86, -7, 3, -6),
         (5.45, -38, 6, 0),
@@ -270,23 +270,25 @@ def curls(t):
             yield (
                 name,
                 [
-                    (6 * bend - 2 * spread - 6 * reach, -2 * spread - 4.5 * cup, 2 * spread + 6 * reach),
-                    (6 * transit + 2 * cup, 2 * cup, 2 * spread + 6 * reach),
-                    (4 * bend - 4 * spread, 0, -4 * bend - 3 * cup),
+                    (6 * bend + 1.4 * spread - 4 * reach - 6 * cup, -6.2 * cup, -1.2 * spread + 9 * reach),
+                    (6 * transit + 6 * spread + 3 * reach, 2 * cup, 3 * reach),
+                    (4 * bend + 2 * spread, 0, -4 * bend - 3 * cup),
                 ],
             )
             continue
-        drift = (2.3 + 0.72 * i) * sin(10.56 * time - 0.16 * i) * spread
+        drift = (2.7 + 0.93 * i) * sin(10.56 * time - 0.16 * i) * spread
+        gather = (bump(time, 3.04, 0.2) + 0.85 * bump(time, 3.67, 0.19)) * spread
         # The index leads the reach. The little finger folds first on contact
         # and the fingers relax again as she raises her palm to her lips.
-        settle = between(t + 0.046 * i, 6.25, 6.76, 7.05, 7.94)
+        settle = between(t + 0.028 * i, 6.11, 6.53, 7.05, 7.94)
         lift = bump(time, 6.29, 0.17)
-        mcp = (6 + 3 * i) * bend + (-4, -1.5, 3, 8.6)[i] * spread + drift
-        mcp += (1, -2, 0, 2)[i] * reach + (9, 4, 4, 6)[i] * settle + 7 * transit - 4 * lift
-        pip = (13 + 2 * i) * bend + (-2.4, -2, 3, 7.7)[i] * spread + 0.61 * drift
-        pip += (6, 4.7, 6, 6)[i] * reach + (6, 5, 7, 10)[i] * cup + 7 * transit
-        dip = 6 * bend - (4, 4, 2, 1)[i] * spread + (0, 3, 3, 8)[i] * cup + 3 * transit
-        fan = (6.8, -0.12, 1.35, -5.5)[i] * spread + (1.1, -0.1, -0.3, -0.8)[i] * reach
-        fan += (-1.1, 0, 1.8, 4.5)[i] * settle + 0.22 * drift
-        roll = (-6, -2, 3, 8)[i] * reach
-        yield name, [(mcp, roll, fan), (pip, 0, 0), (dip, 0, 0)]
+        mcp = (6 + 3 * i) * bend + (-3, -2, 2.7, 8.6)[i] * spread + 3 * gather + drift
+        mcp += (4, 0, 0, 2)[i] * reach + (7, 5, 1, -2)[i] * settle + 7 * transit - 3 * lift
+        pip = (13 + 2 * i) * bend + (0, 2.4, 6, 10.2)[i] * spread + 4 * gather + 0.57 * drift
+        pip += (7, 5, 6, 6)[i] * reach + (9, 9, 6, 8)[i] * cup + 7 * transit
+        dip = 6 * bend + (-2, -1, 1, 4)[i] * spread + (3, 4, 3, 6)[i] * cup + 3 * transit
+        fan = (7.1, -0.27, 1.25, -6.8)[i] * spread + (1.2, -0.1, -0.3, -0.8)[i] * reach
+        fan += (1.3, -0.25, 0.7, 1.9)[i] * settle + 0.18 * drift + (-3, -0.43, 0.37, 2.4)[i] * gather
+        roll = (-6, -2, 3, 8)[i] * reach + (-4.2, -1.5, 2.5, 5)[i] * spread
+        inward = (-3.1, -0.3, 0.4, 3.8)[i] * spread
+        yield name, [(mcp, roll, fan), (pip, 0, inward), (dip, 0, 0.48 * inward)]
