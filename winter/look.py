@@ -213,23 +213,6 @@ def paint(obj, group, points, materials):
         attr(mesh, "Cheeks", np.column_stack([mask] * 3))
         attr(mesh, "Portrait", color)
         attr(mesh, "Pigment", color)
-    elif group == "Hands" and kind == "Skin":
-        from binding import HAND, WRIST
-
-        u, t, depth = ((np.column_stack((abs(x), 600 - y, z)) - WRIST) @ HAND).T
-        # A warm thenar pad, a cooler hollow, and two fine folds across the palm.
-        pad = bell(u, -32, 27) * bell(t, 79, 31)
-        soft = bell(t, 144, 16) + 0.54 * bell(t, 229, 12) + smooth(210, 271, t)
-        center = bell(u, 0, 25) * bell(t, 94, 26)
-        crease = bell(u, -11 - 0.008 * (t - 58) ** 2, 3.7) * bell(t, 81, 39)
-        crease += bell(t, 122 - 0.18 * u - 0.003 * u * u, 3.3) * bell(u, 8, 39)
-        crease += 0.49 * bell(t, 32.0 + 0.18 * u, 3.51) * bell(u, 0, 28)
-        face = smooth(3, 15, depth)
-        c = mix(read(mesh), linear(np.array([0.877, 0.385, 0.392])), 0.21 * pad + 0.21 * soft)
-        c *= 1 - ((0.27 * crease + 0.091 * center) * face)[:, None]
-        c += ((0.071 * pad + 0.025 * soft) * face)[:, None] * [1, 0.48, 0.29]
-        attr(mesh, "Portrait", c)
-        attr(mesh, "Pigment", c)
     elif kind == "Hair":
         wave = np.abs(x) + 0.13 * z
         streak = (

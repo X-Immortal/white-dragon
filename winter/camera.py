@@ -27,7 +27,7 @@ def marks(performance, joints):
     for sample in performance:
         pose = transforms(sample, joints)
         eyes.append((pose["Head"] @ [0, 0, 154, 1])[:3])
-        hands.append((pose["Wrist.L"] @ [*(WRIST + HAND @ [2, 119, 34]), 1])[:3])
+        hands.append((pose["Wrist.L"] @ [*(WRIST + HAND @ [4, 127, 36]), 1])[:3])
     return np.array(eyes), np.array(hands)
 
 
@@ -97,7 +97,18 @@ def position(t, focus, hand):
             (6.49, 0.627, -11.2, 1.49, 0.197, 0.48, -145),
             (7.13, 0.574, -13, 2, 0.177, 0.71, -129),
         )
-        return [x * 0.61, y * 0.66 + offset, z], 2.13 - 0.118 * t, width, yaw, pitch, shift, tilt, 4.9, 0.13
+        focus_wave = between(t, 1.9, 2.79, 4.17, 5.4)
+        return (
+            [x * 0.61, y * 0.66 + offset, z],
+            2.13 - 0.118 * t,
+            width,
+            yaw,
+            pitch,
+            shift,
+            tilt,
+            4.9 + 3.3 * focus_wave,
+            0.13 + 0.18 * focus_wave,
+        )
     if t < BREATH:
         f = ease(t, 5.66, 7.16)
         center = hand + [12, 80.0 - 39 * ease(t, 5.87, 6.42), 7]
@@ -105,8 +116,8 @@ def position(t, focus, hand):
             center,
             0.588 - 0.128 * f,
             0.214 - 0.052 * f,
-            -58 + 17 * f,
-            6.8 + 5 * f,
+            -63 + 19 * f,
+            13.3 + 5.6 * f,
             0.018,
             -3 + 0.79 * f,
             8.4,

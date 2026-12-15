@@ -31,11 +31,11 @@ HAND = axes([0.563, -0.824, 0.018], [-0.50, -0.34, -0.84])
 # Knuckle, proximal joint, distal joint, fingertip. Coordinates are measured
 # along the sculpted centreline, with positive depth towards the palm.
 DIGITS = {
-    "Index": [(-42, 154, 0), (-45, 212, -0.5), (-50, 253, 9), (-50, 286, 27)],
-    "Middle": [(-14, 157, 0), (-14, 216, 2), (-16, 262, 14), (-15, 305, 37)],
-    "Ring": [(15, 153, 0), (17, 212, 4), (23, 256, 19), (24, 290, 42)],
-    "Little": [(43, 143, 0), (53, 195, 1), (63, 230, 8), (72, 261, 20)],
-    "Thumb": [(-43, 66, 2), (-82, 132, 16), (-83, 174, 20), (-75, 214, 33)],
+    "Index": [(-46, 149, 2), (-49, 214, 1), (-50, 254, 5), (-49, 288, 11)],
+    "Middle": [(-14, 154, -2), (-15, 224, 0), (-15, 267, 6), (-14, 304, 15)],
+    "Ring": [(17, 147, -1), (19, 213, 2), (20, 254, 10), (20, 288, 20)],
+    "Little": [(46, 132, 5), (50, 189, 9), (53, 222, 15), (54, 252, 23)],
+    "Thumb": [(-38, 53, 8), (-91, 120, 29), (-108, 157, 37), (-113, 191, 45)],
 }
 
 
@@ -114,11 +114,11 @@ def hand_weights(pos, edges):
     for i, (name, knots) in enumerate(DIGITS.items()):
         thumb = name == "Thumb"
         if thumb:
-            a = smooth(44, 104, t) * smooth(-26, -67, u)
+            a = smooth(24, 94, t) * smooth(-25, -76, u)
         else:
             a = smooth(knots[0][1] - 27, knots[0][1] + 20, t)
         a *= digit == i
-        b = smooth(knots[1][1] - 18, knots[1][1] + 18, t)
+        b = smooth(knots[1][1] - 20, knots[1][1] + 20, t)
         c = smooth(knots[2][1] - 13, knots[2][1] + 14, t)
         weights["Wrist"] -= a
         weights[name + ".1"] = a * (1 - b)
@@ -132,9 +132,9 @@ def hand_weights(pos, edges):
     p, q = np.concatenate((edges, edges[:, ::-1])).T
     scale = 1 / np.linalg.norm(pos[q] - pos[p], axis=1)
     influence = (scale / np.bincount(p, weights=scale)[p])[:, None]
-    amount = 0.65 * smooth(228, 127, t)[:, None]
+    amount = 0.66 * smooth(210, 153, t)[:, None]
     current = np.column_stack(list(weights.values()))
-    for _ in range(64):
+    for _ in range(72):
         adjacent = np.zeros_like(current)
         np.add.at(adjacent, p, current[q] * influence)
         current += amount * (adjacent - current)

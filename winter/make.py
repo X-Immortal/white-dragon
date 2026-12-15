@@ -12,6 +12,7 @@ import acting
 import binding
 import camera
 import costume
+import hands as hand_model
 import performance
 import rigging
 import snow
@@ -65,6 +66,7 @@ def assemble(scene):
     cam = studio.camera(scene)
     key = studio.daylight()
     costume.prepare(scene)
+    hand_model.prepare()
     joints = binding.bones()
     face = acting.Face(scene)
     arm = rigging.bind(scene, joints, face)
