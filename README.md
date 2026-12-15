@@ -1,6 +1,6 @@
 # 白龙娘 · 三维全身模型
 
-角色原设出自 ZipZipPipe 的 [GPT 三视图](https://www.bilibili.com/opus/1238613841710940181)。模型采用双翼展开的站姿，长发垂至腰后，带鳞片的龙尾从裙摆后方卷起。服装遮住的躯干做了简化，模型未绑定骨骼和表情。
+角色原设出自 ZipZipPipe 的 [GPT 三视图](https://www.bilibili.com/opus/1238613841710940181)。模型采用双翼展开的站姿，长发垂至腰后，带鳞片的龙尾从裙摆后方卷起。服装遮住的躯干做了简化。
 
 ![白龙娘正面、侧面和背面](renders/three-views.png)
 
@@ -8,14 +8,18 @@
 
 用支持 WebGL 2 的 Chrome 或 Edge 打开 [WhiteDragon.html](WhiteDragon.html)。文件内含模型、原画和渲染程序，可直接离线查看。静态图另有[全身](renders/full.png)、[肖像](renders/portrait.png)和[脸部特写](renders/face.png)。
 
-- 默认显示全身。按 `1` 至 `6` 依次切换全身、正面、侧面、背面、肖像和特写。
+- 默认显示全身，循环播放 8 秒的待机动画。系统开启「减少动态效果」时，点击播放按钮启动动画。
+- 按 `K` 播放或暂停，拖动进度条定格动作。点停止按钮或按 `Esc` 恢复静态站姿。
+- 按 `1` 至 `6` 依次切换全身、正面、侧面、背面、肖像和特写。
 - 拖动旋转，右键拖动平移，滚轮缩放。双击画面或按 `0` 恢复当前预设视角。
-- 按 `C` 切换「对照原图」，从正面、侧面、背面中选择角度。拖动和缩放会同时作用于两幅画面。点「头部对照」可在全身和头部之间切换。
+- 按 `C` 进入「对照原图」，从正面、侧面、背面中选择角度。此时模型回到静态站姿，拖动和缩放会同时作用于两幅画面。点「头部对照」可在全身和头部之间切换。再次按 `C` 恢复之前的播放状态。
 - 按 `M` 切换白模，按 `F` 切换全屏。点击相机图标可保存当前角度的透明背景 PNG。
 
 ## 编辑模型
 
-在 Blender 中打开 [WhiteDragon.blend](WhiteDragon.blend)。工程按部位组织四边面网格，`Hair`、`Costume` 和 `Jewellery` 集合分别存放头发、服装和首饰，`Dragon` 集合存放龙翼和龙尾。
+要编辑动画，在 Blender 中导入 [WhiteDragon-Idle.glb](WhiteDragon-Idle.glb)。其中的 `Idle` 动作使用 30 根骨骼控制上身、头发、耳饰、双翼和龙尾，用形态键控制视线、眨眼和微笑。若要按原采样率循环预览，导入前把场景帧率调至 60 fps，导入后将播放范围设为第 0 至 479 帧。第 480 帧与第 0 帧姿势相同。
+
+要编辑静态模型，在 Blender 中打开 [WhiteDragon.blend](WhiteDragon.blend)。工程按部位组织四边面网格，`Hair`、`Costume` 和 `Jewellery` 集合分别存放头发、服装和首饰，`Dragon` 集合存放龙翼和龙尾。
 
 按 `F12` 可用默认相机 `Full figure` 渲染全身。另有肖像、脸部特写、正面、侧面、背面和四分之三视角相机。
 
@@ -28,6 +32,7 @@
 ```powershell
 python -m pip install -r requirements.txt
 python src/build.py
+python src/idle.py
 $blender = '..\tools\blender-5.2.5-windows-x64\blender.exe'
 & $blender -b --factory-startup --python-exit-code 1 -P src/blender_scene.py
 & $blender -b --factory-startup --python-exit-code 1 -P src/check_exports.py

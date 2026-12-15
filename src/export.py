@@ -2,6 +2,7 @@
 
 import json
 import struct
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,41 @@ SOURCE = "https://www.bilibili.com/opus/1238613841710940181"
 
 def linear(c):
     return np.where(c < 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def accessor(gltf, body: bytearray, arr: np.ndarray, position=False, normalized=False, *, data=False):
+    """Append one aligned array. Animation samplers and bind matrices have no GPU buffer target."""
+    arr = np.ascontiguousarray(arr)
+    body.extend(b"\0" * (-len(body) % 4))
+    view = {"buffer": 0, "byteOffset": len(body), "byteLength": arr.nbytes}
+    if not data:
+        view["target"] = 34963 if arr.ndim == 1 else 34962
+    body.extend(arr.tobytes())
+    info = {
+        "bufferView": len(gltf["bufferViews"]),
+        "componentType": {"f": 5126, "H": 5123, "B": 5121}[arr.dtype.char],
+        "type": {1: "SCALAR", 3: "VEC3", 4: "VEC4", 16: "MAT4"}[arr.size // len(arr)],
+        "count": len(arr),
+    }
+    if normalized:
+        info["normalized"] = True
+    if position:
+        info.update(min=np.atleast_1d(arr.min(0)).tolist(), max=np.atleast_1d(arr.max(0)).tolist())
+    gltf["bufferViews"].append(view)
+    gltf["accessors"].append(info)
+    return len(gltf["accessors"]) - 1
+
+
+def write_glb(path: Path, gltf, body: bytearray):
+    body.extend(b"\0" * (-len(body) % 4))
+    gltf["buffers"] = [{"byteLength": len(body)}]
+    header = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode("utf8")
+    header += b" " * (-len(header) % 4)
+    with path.open("wb") as file:
+        file.write(struct.pack("<4sIII4s", b"glTF", 2, 28 + len(header) + len(body), len(header), b"JSON"))
+        file.write(header)
+        file.write(struct.pack("<I4s", len(body), b"BIN\0"))
+        file.write(body)
 
 
 def serialize(model: Sculpture, paint, root: Path):
@@ -46,32 +82,7 @@ def serialize(model: Sculpture, paint, root: Path):
             }
         )
 
-    def accessor(arr, position=False, normalized=False):
-        arr = np.ascontiguousarray(arr)
-        body.extend(b"\0" * (-len(body) % 4))
-        index = len(gltf["accessors"])
-        gltf["bufferViews"].append(
-            {
-                "buffer": 0,
-                "byteOffset": len(body),
-                "byteLength": arr.nbytes,
-                "target": 34963 if arr.ndim == 1 else 34962,
-            }
-        )
-        body.extend(arr.tobytes())
-        info = {
-            "bufferView": index,
-            "componentType": 5126 if arr.dtype == np.float32 else 5123,
-            "type": "SCALAR" if arr.ndim == 1 else "VEC" + str(arr.shape[1]),
-            "count": len(arr),
-        }
-        if normalized:
-            info["normalized"] = True
-        if position:
-            info.update(min=arr.min(0).tolist(), max=arr.max(0).tolist())
-        gltf["accessors"].append(info)
-        return index
-
+    add = partial(accessor, gltf, body)
     groups = {}
     specs = []
     seen = {}
@@ -98,11 +109,11 @@ def serialize(model: Sculpture, paint, root: Path):
         # Color has a fourth component to keep every attribute aligned to four bytes.
         rgba = np.column_stack([color, np.ones(count)])
         attributes = {
-            "POSITION": accessor(position, True),
-            "NORMAL": accessor(normals),
-            "COLOR_0": accessor(np.rint(rgba * 65535).astype("<u2"), normalized=True),
+            "POSITION": add(position, True),
+            "NORMAL": add(normals),
+            "COLOR_0": add(np.rint(rgba * 65535).astype("<u2"), normalized=True),
         }
-        indices = accessor(p.triangles()[:, ::-1].ravel().astype("<u2"))
+        indices = add(p.triangles()[:, ::-1].ravel().astype("<u2"))
         key = p.name
         seen[key] = seen.get(key, 0) + 1
         name = key if seen[key] == 1 else f"{key} {seen[key]}"
@@ -123,15 +134,7 @@ def serialize(model: Sculpture, paint, root: Path):
         buffers[f"n{i}"] = normals
         buffers[f"c{i}"] = rgba.astype("f")
         buffers[f"b{i}"] = linear(p.colors).astype("f")
-    body.extend(b"\0" * (-len(body) % 4))
-    gltf["buffers"] = [{"byteLength": len(body)}]
-    header = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode("utf8")
-    header += b" " * (-len(header) % 4)
-    with (root / "WhiteDragon.glb").open("wb") as file:
-        file.write(struct.pack("<4sIII4s", b"glTF", 2, 28 + len(header) + len(body), len(header), b"JSON"))
-        file.write(header)
-        file.write(struct.pack("<I4s", len(body), b"BIN\0"))
-        file.write(body)
+    write_glb(root / "WhiteDragon.glb", gltf, body)
     np.savez(
         root / "work" / "sculpture.npz",
         parts=specs,

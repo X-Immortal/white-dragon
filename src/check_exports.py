@@ -1,4 +1,4 @@
-"""Open the saved project, then independently import and check the corresponding glTF."""
+"""Check the saved Blender project, static glTF and animated glTF."""
 
 from pathlib import Path
 
@@ -44,6 +44,54 @@ def measure(quad):
     return result
 
 
+def check_animation(expected):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.fps = 60
+    bpy.ops.import_scene.gltf(filepath=str(ROOT / "WhiteDragon-Idle.glb"))
+    assert tuple(bpy.data.actions["Idle"].frame_range) == (0, 480)
+    # The importer creates empties for animated morphs and a helper for the rig.
+    painted = {o.data.name: o for o in scene.objects if o.type == "MESH" and o.data.color_attributes}
+    assert painted.keys() == expected.keys()
+    for name, obj in painted.items():
+        assert (len(obj.data.vertices), len(obj.data.polygons)) == expected[name][:2], name
+
+    def pose(frame):
+        scene.frame_set(frame)
+        graph = bpy.context.evaluated_depsgraph_get()
+        result = {}
+        for name in (
+            "Head",
+            "Crest curl",
+            "Wing membrane · L",
+            "Wing membrane · R",
+            "Tail core",
+            "Lining · R",
+        ):
+            obj = painted[name].evaluated_get(graph)
+            pos = np.empty((len(obj.data.vertices), 3), "f")
+            obj.data.vertices.foreach_get("co", pos.ravel())
+            m = np.asarray(obj.matrix_world)
+            result[name] = pos @ m[:3, :3].T + m[:3, 3]
+        return result
+
+    blink = [painted[f"Iris and sclera · {side}"].data.shape_keys.key_blocks["Blink"] for side in "LR"]
+    smile = painted["Upper lip"].data.shape_keys.key_blocks["Smile"]
+    start = pose(0)
+    pose(186)
+    assert min(k.value for k in [*blink, smile]) > 0.99
+    spread = pose(288)
+    end = pose(480)
+    assert max(k.value for k in [*blink, smile]) == 0
+    for name, rest in start.items():
+        np.testing.assert_allclose(end[name], rest, atol=1e-6, err_msg=name)
+        if name == "Lining · R":
+            np.testing.assert_allclose(spread[name], rest, atol=1e-6, err_msg=name)
+        else:
+            assert np.linalg.norm(spread[name] - rest, axis=1).max() > 0.01, name
+    print("Idle: animated meshes, facial expressions, foot contact and loop closure verified")
+
+
 def main():
     bpy.ops.wm.open_mainfile(filepath=str(ROOT / "WhiteDragon.blend"), load_ui=False)
     assert bpy.context.scene.camera.name == "Full figure"
@@ -78,6 +126,7 @@ def main():
         np.testing.assert_allclose(entry[3], candidate[3], atol=0.56 / 255, err_msg=name)
     v, t = map(sum, zip(*(r[:2] for r in actual.values()), strict=True))
     print(f"Blender and glTF match: {len(actual)} objects, {v} points, {t} triangles, positions and colors")
+    check_animation(expected)
 
 
 if __name__ == "__main__":

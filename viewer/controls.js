@@ -16,7 +16,9 @@ const sourceViews={
   profile:[1001.25,15.4,.252,789,1268],
   back:[1644,16,.25,1268,2048]
 }
-const state={clay:false,compare:false,head:false}
+const state={clay:false,compare:false,head:false,playing:false,time:null}
+const play=one('#play'), seek=one('#seek')
+let lastTick=null, dirty=true, lost=false
 const views=[...document.querySelectorAll('[data-pose]')]
 const clamp=(v,low,high)=>Math.min(high,Math.max(low,v))
 const pressed=(node,on)=>node.setAttribute('aria-pressed', String(on))
@@ -30,7 +32,8 @@ function selectPose(id){
   refresh()
 }
 function fit(){
-  const width=state.rotated && state.id==='profile'?presets.whole[6]:state.width
+  let width=state.rotated && state.id==='profile'?presets.whole[6]:state.width
+  if(!state.compare && state.height>3000 && width>=presets.front[6])width=3730
   return Math.max(state.height, width*canvas.clientHeight/Math.max(canvas.clientWidth,1))
 }
 function drawReference(scale){
@@ -44,10 +47,8 @@ function drawReference(scale){
   // Restrict the visible area to the chosen figure on the original sheet.
   ref.style.clipPath='inset(0 '+(2048-right)*factor+'px 0 '+left*factor+'px)'
 }
-function paint(){
-  frame=0
-  if(!draw || !canvas.clientHeight)return
-  const fill=fit(), scale=state.zoom*canvas.clientHeight/fill
+function layout(fill){
+  const scale=state.zoom*canvas.clientHeight/fill
   if(state.compare) drawReference(scale)
   const close=!state.compare && (state.zoom>1.16 || state.id==='detail')
   body.classList.toggle('closeup',close)
@@ -59,15 +60,55 @@ function paint(){
   one('#minus').disabled=state.zoom<=minZoom()
   one('#plus').disabled=state.zoom>=maxZoom()
   views.forEach(b=>pressed(b,state.id===b.dataset.pose&&!state.rotated))
-  draw(state,fill,moving)
+}
+
+function transport(playing, time=state.time){
+  state.playing=playing
+  state.time=time
+  lastTick=null
+  one('#transport').classList.toggle('playing',playing)
+  one('#rest').disabled=time===null
+  const label=playing?'暂停':'播放'
+  play.querySelector('span').textContent=label
+  play.title=label+'动画 (K)'
+  play.setAttribute('aria-label',label+'动画')
+  refresh()
+}
+function toggleMotion(){
+  if(!state.compare)transport(!state.playing,state.time??0)
+}
+function paint(now){
+  frame=0
+  if(lost || document.hidden || !draw || !canvas.clientHeight)return
+  const flowing=state.playing && !state.compare
+  if(flowing){
+    if(lastTick!==null)state.time=(state.time+(now-lastTick)/1000)%draw.duration
+    lastTick=now
+  }else lastTick=null
+  const fill=fit()
+  if(dirty){
+    layout(fill)
+    dirty=false
+  }
+  if(!state.compare){
+    const t=state.time??0
+    seek.value=t
+    seek.style.setProperty('--elapsed',100*t/draw.duration+'%')
+    const label=t.toFixed(1)+'s'
+    if(one('#clock').value!==label)one('#clock').value=label
+  }
+  draw(state,fill,moving,flowing)
+  if(flowing)frame=requestAnimationFrame(paint)
 }
 function refresh(fast=false) {
+  dirty=true
   moving=fast
   clearTimeout(settle)
   if(fast)settle=setTimeout(()=>refresh(),155)
   if(!frame)frame=requestAnimationFrame(paint)
 }
 function compare(){
+  lastTick=null
   state.compare=!state.compare
   if(state.compare){
     previous=state.id
@@ -91,8 +132,7 @@ function fullscreen(){
   action.catch(()=>{one('#full').hidden=true})
 }
 function snapshot(){
-  moving=false
-  paint()
+  draw(state,fit())
   canvas.toBlob(blob=>{
     if(!blob)return
     const url=URL.createObjectURL(blob)
@@ -169,6 +209,16 @@ function bind(area){
 }
 function start(){
   draw=makeRenderer(canvas)
+  seek.max=draw.duration
+  const autoplay=!matchMedia('(prefers-reduced-motion: reduce)').matches
+  transport(autoplay,autoplay?0:null)
+  play.onclick=toggleMotion
+  one('#rest').onclick=()=>transport(false,null)
+  seek.oninput=()=>transport(false,seek.valueAsNumber)
+  document.addEventListener('visibilitychange',()=>{
+    lastTick=null
+    if(!document.hidden)refresh()
+  })
   bind(canvas)
   bind(sheet)
   views.forEach(b=>b.onclick=()=>selectPose(b.dataset.pose))
@@ -192,7 +242,15 @@ function start(){
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey)return
     const key=e.key.toLowerCase()
-    if(['+','=','-','0','m','f','c'].includes(key)){
+    if(key==='k' || (key===' ' && e.target.tagName!=='BUTTON')){
+      e.preventDefault()
+      if(!e.repeat)toggleMotion()
+    }else if(key==='escape'){
+      if(state.compare)compare()
+      else if(!document.fullscreenElement)transport(false,null)
+    }else if(e.target===seek && ['arrowleft','arrowright','arrowup','arrowdown'].includes(key)){
+      return
+    }else if(['+','=','-','0','m','f','c'].includes(key)){
       e.preventDefault()
       if(!e.repeat)({'+':()=>zoom(1.2),'=':()=>zoom(1.2),'-':()=>zoom(1/1.2),'0':()=>selectPose(state.id),
         m:clay,c:compare,f:()=>one('#full').click()})[key]()
@@ -201,8 +259,7 @@ function start(){
       const dx=(key==='arrowright')-(key==='arrowleft'),dy=(key==='arrowup')-(key==='arrowdown')
       if(state.compare || e.shiftKey) {pan(23*dx,-23*dy);refresh(true)}
       else turn(6*dx,6*dy,true)
-    }else if(key==='escape'&&state.compare)compare()
-    else if(/^[1-6]$/.test(key)&&!e.repeat){
+    }else if(/^[1-6]$/.test(key)&&!e.repeat){
       const target=views[Number(key)-1]
       if(target.offsetWidth)target.click()
     }
@@ -213,10 +270,13 @@ function start(){
 }
 canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault()
+  lost=true
+  lastTick=null
   one('#status').textContent='图形设备已断开，正在恢复…'
   one('#status').hidden=false
 })
 canvas.addEventListener('webglcontextrestored',()=>{
+  lost=false
   draw=makeRenderer(canvas)
   one('#status').hidden=true
   refresh()

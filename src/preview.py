@@ -26,12 +26,12 @@ def main():
     if sha256(paper).hexdigest() != "3f03ee1ac0d747ad43970dbfbc4b446db40ec780e21da162e9a9fdfdb3e25355":
         raise ValueError("Expected ZipZipPipe's 2048 × 1152 GPT character sheet.")
     edges = read(SRC / "edges.glsl").replace("texture(geometry,", "atSurface(geometry,")
-    script = read(VIEWER / "renderer.js") + "\n" + read(VIEWER / "controls.js")
+    script = "\n".join(read(VIEWER / name) for name in ("animation.js", "renderer.js", "controls.js"))
     script = script.replace("__UNIT__", str(UNIT)).replace("__GROUND__", str(GROUND))
     script = script.replace("__SHADE__", read(SRC / "shade.glsl")).replace("__EDGES__", edges)
     page = read(VIEWER / "index.html").replace("__STYLE__", read(VIEWER / "style.css"))
     page = page.replace("__SCRIPT__", script)
-    page = page.replace("__GLB__", b64encode((ROOT / "WhiteDragon.glb").read_bytes()).decode("ascii"))
+    page = page.replace("__GLB__", b64encode((ROOT / "WhiteDragon-Idle.glb").read_bytes()).decode("ascii"))
     page = page.replace("__SHEET__", b64encode(paper).decode("ascii"))
     (ROOT / "WhiteDragon.html").write_text(page, encoding="utf8", newline="\n")
 

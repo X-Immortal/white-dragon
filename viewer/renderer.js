@@ -1,5 +1,5 @@
 // The embedded GLB comes from src/export.py. It uses a single primitive per object,
-// linear 16-bit vertex colors, and identity transforms throughout the scene.
+// linear 16-bit vertex colors, one skin and local facial shape keys.
 function readSculpture(encoded) {
   const bytes = typeof Uint8Array.fromBase64 === 'function'
     ? Uint8Array.fromBase64(encoded)
@@ -10,7 +10,7 @@ function readSculpture(encoded) {
   const start = 28 + jsonLength
   function array(index) {
     const a = gltf.accessors[index], buffer = gltf.bufferViews[a.bufferView]
-    const type = a.componentType === 5126 ? Float32Array : Uint16Array
+    const type = {5126:Float32Array,5123:Uint16Array,5121:Uint8Array}[a.componentType]
     return new type(bytes.buffer, start + buffer.byteOffset, buffer.byteLength / type.BYTES_PER_ELEMENT)
   }
   let n = 0, count = 0
@@ -20,6 +20,7 @@ function readSculpture(encoded) {
     count += gltf.accessors[p.indices].count
     return p
   })
+  const clip=idleClip(gltf,array,n)
   const vertices = new Float32Array(n*10)
   const indices = new Uint32Array(count)
   const srgb = new Float32Array(65536)
@@ -28,8 +29,9 @@ function readSculpture(encoded) {
     srgb[i] = c < .0031308 ? 12.92*c : 1.055*c**(1/2.4)-.055
   }
   let base = 0, at = 0
-  for (const p of parts) {
+  for (const [index,p] of parts.entries()) {
     const pos = array(p.attributes.POSITION)
+    clip.attach(index,p,base,pos.length/3)
     const normal = array(p.attributes.NORMAL)
     const color = array(p.attributes.COLOR_0)
     const faces = array(p.indices)
@@ -46,7 +48,7 @@ function readSculpture(encoded) {
     for (let i=0;i<faces.length;i++) indices[at++]=base+faces[i]
     base += pos.length / 3
   }
-  return {vertices,indices}
+  return {vertices,indices,clip}
 }
 
 function makeRenderer(canvas) {
@@ -72,11 +74,17 @@ function makeRenderer(canvas) {
     }
     return {p,loc}
   }
+  const {vertices,indices,clip}=readSculpture(document.querySelector('#mesh-data').textContent.trim())
   const surface=program(`
     layout(location=0) in vec3 pt;
     layout(location=1) in vec3 normal;
     layout(location=2) in vec3 pigment;
     layout(location=3) in float finish;
+    layout(location=4) in vec4 joints;
+    layout(location=5) in vec4 weights;
+    layout(location=6) in vec3 delta;
+    uniform mat4 bones[${clip.jointCount}];
+    uniform bool animated;
     uniform mat3 rotation;
     uniform vec3 center;
     uniform vec2 size;
@@ -85,9 +93,17 @@ function makeRenderer(canvas) {
     out vec3 paint;
     flat out float style;
     void main(){
-      vec3 q=rotation*(pt-center);
+      vec3 p=pt;
+      n=normal;
+      if(animated){
+        mat4 skin=bones[int(joints.x)]*weights.x+bones[int(joints.y)]*weights.y
+                 +bones[int(joints.z)]*weights.z+bones[int(joints.w)]*weights.w;
+        p=(skin*vec4(pt+delta,1.)).xyz;
+        n=mat3(skin)*normal;
+      }
+      vec3 q=rotation*(p-center);
       gl_Position=vec4((q.xy+pan)/size,-q.z/5000.,1.);
-      n=normal;paint=pigment;style=finish;
+      paint=pigment;style=finish;
     }
   `,`
     layout(location=0) out vec4 color;
@@ -134,7 +150,6 @@ function makeRenderer(canvas) {
   `)
   const vao=gl.createVertexArray()
   gl.bindVertexArray(vao)
-  const {vertices,indices}=readSculpture(document.querySelector('#mesh-data').textContent.trim())
   const count=indices.length
   function buffer(kind,arr){
     gl.bindBuffer(kind,gl.createBuffer())
@@ -146,6 +161,17 @@ function makeRenderer(canvas) {
     gl.enableVertexAttribArray(i)
     gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12)
   }
+  buffer(gl.ARRAY_BUFFER,clip.indices)
+  gl.enableVertexAttribArray(4)
+  gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,false,0,0)
+  buffer(gl.ARRAY_BUFFER,clip.weights)
+  gl.enableVertexAttribArray(5)
+  gl.vertexAttribPointer(5,4,gl.UNSIGNED_SHORT,true,0,0)
+  const morph=gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER,morph)
+  gl.bufferData(gl.ARRAY_BUFFER,vertices.length/10*12,gl.DYNAMIC_DRAW)
+  gl.enableVertexAttribArray(6)
+  gl.vertexAttribPointer(6,3,gl.FLOAT,false,0,0)
   gl.bindVertexArray(null)
   const fb=gl.createFramebuffer()
   const textures=Array.from({length:3},()=>gl.createTexture())
@@ -169,11 +195,12 @@ function makeRenderer(canvas) {
     gl.viewport(0,0,width,height)
   }
   const maxSize=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
-  return function render(state,fill,interactive=false) {
+  function render(state,fill,interactive=false,playing=false) {
     const w=canvas.clientWidth, h=canvas.clientHeight
     if(!w||!h)return
+    const budget=interactive?2100000:playing?4250000:7100000
     const ratio=Math.min(interactive?1.2:Math.max(2,devicePixelRatio),
-                         Math.sqrt((interactive?2100000:7100000)/(w*h)), maxSize/Math.max(w,h))
+                         Math.sqrt(budget/(w*h)),maxSize/Math.max(w,h))
     const W=Math.floor(w*ratio),H=Math.floor(h*ratio)
     if(width!==W||height!==H)resize(W,H)
     const a=state.yaw*Math.PI/180,b=state.pitch*Math.PI/180
@@ -187,6 +214,14 @@ function makeRenderer(canvas) {
     gl.bindVertexArray(vao)
     gl.useProgram(surface.p)
     const s=surface.loc
+    const animated=state.time!=null && !state.compare
+    gl.uniform1i(s.animated,animated)
+    if(animated){
+      const {start,delta}=clip.pose(state.time)
+      gl.bindBuffer(gl.ARRAY_BUFFER,morph)
+      gl.bufferSubData(gl.ARRAY_BUFFER,4*start,delta)
+      gl.uniformMatrix4fv(s['bones[0]'],false,clip.palette)
+    }
     gl.uniformMatrix3fv(s.rotation,false,rot)
     gl.uniform3f(s.view,sa*cb,sb,ca*cb)
     gl.uniform3f(s.center,state.x,600-state.y,state.z)
@@ -208,4 +243,6 @@ function makeRenderer(canvas) {
     gl.uniform1f(u.widthPx,Math.min(2.15*H/heightUnits,ratio*2.6))
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
+  render.duration=clip.duration
+  return render
 }
