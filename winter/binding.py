@@ -98,7 +98,7 @@ def bones():
     return joints
 
 
-def hand_weights(pos):
+def hand_weights(pos, edges):
     local = (pos - WRIST) @ HAND
     u, t, d = local.T
     # Distinguish the thumb from the forefinger even where their centres
@@ -124,10 +124,24 @@ def hand_weights(pos):
         weights[name + ".1"] = a * (1 - b)
         weights[name + ".2"] = a * b * (1 - c)
         weights[name + ".3"] = a * b * c
-    return weights
+    if edges is None:
+        return weights
+
+    # Blend the thumb web along the skin. Euclidean neighbours would link
+    # the facing sides of adjacent fingers when the hand opens.
+    p, q = np.concatenate((edges, edges[:, ::-1])).T
+    scale = 1 / np.linalg.norm(pos[q] - pos[p], axis=1)
+    influence = (scale / np.bincount(p, weights=scale)[p])[:, None]
+    amount = 0.65 * smooth(228, 127, t)[:, None]
+    current = np.column_stack(list(weights.values()))
+    for _ in range(64):
+        adjacent = np.zeros_like(current)
+        np.add.at(adjacent, p, current[q] * influence)
+        current += amount * (adjacent - current)
+    return dict(zip(weights, current.T))
 
 
-def weights(group, name, points):
+def weights(group, points, hand_edges=None):
     x, y, z = points.T
     side = "L" if x.mean() > 0 else "R"
     pos = np.column_stack([abs(x), 600 - y, z])
@@ -138,7 +152,7 @@ def weights(group, name, points):
         return {k + "." + side: v for k, v in data.items()}
 
     if group == "Hands":
-        return paired(hand_weights(pos))
+        return paired(hand_weights(pos, hand_edges))
     if group == "Bracelets":
         return paired({"Charm" if y.max() > 1990 else "Radius": 1.0})
     if group in {"Arms", "Winter"}:

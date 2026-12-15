@@ -5,7 +5,9 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from cycles_render import select_device
 from mathutils import Vector
+from movement import FPS, LENGTH
 
 from export import UNIT
 from mesh import GROUND
@@ -27,19 +29,12 @@ def vertices(obj):
 
 def configure(scene, samples):
     scene.render.engine = "CYCLES"
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "OPTIX"
-    prefs.refresh_devices()
-    gpu = any(d.type == "OPTIX" for d in prefs.devices)
-    if gpu:
-        for d in prefs.devices:
-            d.use = d.type == "OPTIX"
-    scene.cycles.device = "GPU" if gpu else "CPU"
+    select_device(scene)
     scene.cycles.samples = samples
     scene.cycles.max_bounces = 1
     scene.cycles.diffuse_bounces = 0
     scene.cycles.glossy_bounces = 1
-    scene.cycles.use_denoising = False
+    scene.cycles.use_denoising = True
     scene.cycles.use_adaptive_sampling = False
     scene.cycles.sample_clamp_indirect = 5
     scene.render.use_persistent_data = True
@@ -49,7 +44,7 @@ def configure(scene, samples):
     scene.render.resolution_x = 1920
     scene.render.resolution_y = 1080
     scene.render.resolution_percentage = 100
-    scene.render.fps = 30
+    scene.render.fps = FPS
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.exposure = 0
     scene.render.film_transparent = False
@@ -57,7 +52,7 @@ def configure(scene, samples):
     world.inputs[0].default_value = (0.047, 0.065, 0.122, 1)
     world.inputs[1].default_value = 0.79
     scene.frame_start = 1
-    scene.frame_end = 300
+    scene.frame_end = FPS * LENGTH
     scene.name = "Snowfall"
 
 
@@ -111,3 +106,30 @@ def frame(cam, target, distance, width, yaw=0, pitch=0, shift=0, roll=0, stop=0)
     if stop:
         cam.data.dof.aperture_fstop = stop
         cam.data.dof.focus_distance = distance
+
+
+def finish(scene):
+    """In-camera bloom and a cool grade, saved inside the editable project."""
+    tree = bpy.data.node_groups.new("Winter light", "CompositorNodeTree")
+    scene.compositing_node_group = tree
+    scene.render.use_compositing = True
+    tree.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    source = tree.nodes.new("CompositorNodeRLayers")
+    fog = tree.nodes.new("CompositorNodeGlare")
+    fog.inputs["Type"].default_value = "Fog Glow"
+    fog.inputs["Quality"].default_value = "High"
+    fog.inputs["Size"].default_value = 0.539
+    fog.inputs["Threshold"].default_value = 0.712
+    fog.inputs["Smoothness"].default_value = 0.383
+    fog.inputs["Strength"].default_value = 0.43
+    fog.inputs["Tint"].default_value = (1.0, 0.918, 0.841, 1)
+    fog.inputs["Saturation"].default_value = 0.89
+    grade = tree.nodes.new("CompositorNodeColorBalance")
+    grade.inputs[4].default_value = (0.993, 1.0, 1.009, 1.0)
+    grade.inputs[6].default_value = (0.971, 0.989, 0.997, 1.0)
+    grade.inputs[8].default_value = (1.024, 1.008, 0.995, 1.0)
+    end = tree.nodes.new("NodeGroupOutput")
+    source.location = (-878, 0)
+    for i, (a, b) in enumerate([(source, fog), (fog, grade), (grade, end)]):
+        b.location = (-570 + 262 * i, 0)
+        tree.links.new(a.outputs["Image"], b.inputs["Image"])

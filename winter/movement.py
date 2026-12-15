@@ -7,7 +7,7 @@ from binding import CLAVICLE, DIGITS, ELBOW, FORWARD, HAND, LEFT, SHOULDER, WRIS
 
 from mesh import unit
 
-FPS = 30
+FPS = 60
 LENGTH = 10
 X = np.array([1.0, 0.0, 0.0])
 UPPER = ELBOW - SHOULDER
@@ -264,27 +264,42 @@ def curls(t):
         cup = between(time, 5.76, 6.42, 8.24, 8.85)
         transit = bump(time, 4.42, 0.264) + 0.72 * bump(time, 2.26, 0.21) + 0.67 * bump(time, 9.11, 0.32)
         bend = 1 - spread - reach
-        drift = 0.84 * sin(11 * time - 0.56 * i) * spread
+        drift = (2.4 + 0.57 * i) * sin(10.56 * time - 0.164 * i) * spread
         if i == 4:
             yield (
                 name,
                 [
-                    (2 + 6 * bend + 3 * cup, 7 * reach, 6 + 13 * spread + 9 * reach),
+                    (2 + 6 * bend - 4 * cup, 7 * reach, 6 + 13 * spread + 5 * reach),
                     (8 * bend + 8 * transit, 0, 1 + 5 * spread + 3 * reach),
                     (4 * bend - 8 * spread, 0, 0),
                 ],
             )
         else:
-            fan = (-2.25, -0.55, 0.95, 3.15)[i]
+            fan = (-2.85, -0.55, -1.39, 2.96)[i]
             yield (
                 name,
                 [
                     (
-                        5 * bend + 3 * i * bend - 4.2 * spread + 2 * reach + 6 * transit + drift,
+                        5 * bend
+                        + 3 * i * bend
+                        + (-5.4, -2.1, 2.0, 6.4)[i] * spread
+                        + (-3.6, -0.3, 1.8, 3.6)[i] * reach
+                        + (1.5, 0.9, 4.3, 7.8)[i] * cup
+                        - 6 * bump(time, 6.29, 0.155)
+                        + 6 * transit
+                        + drift,
                         0,
-                        -fan * (0.95 * spread + 0.26 * reach),
+                        -fan * (0.95 * spread + 0.26 * reach) + (0, 0.15, 1.9, 5.12)[i] * cup,
                     ),
-                    (10 * bend - 8 * spread + 5 * cup + 7 * transit + 0.6 * drift, 0, 0),
+                    (
+                        10 * bend
+                        + (-6 + 1.16 * i * i) * spread
+                        + (1.7 + i * 2) * cup
+                        + 7 * transit
+                        + 0.6 * drift,
+                        0,
+                        0,
+                    ),
                     (5 * bend - 5 * spread - 4 * reach + 3 * transit, 0, 0),
                 ],
             )

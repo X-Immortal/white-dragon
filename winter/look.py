@@ -143,13 +143,24 @@ def character(kind):
         daylight = sh.node("Value", "Snow light")
         daylight.name = "Snow light"
         daylight.outputs[0].default_value = 0.37
-        softbox = sh.times(sh.times(mixin, (0.249, 0.215, 0.197)), daylight.outputs[0])
+        softbox = sh.times(sh.times(mixin, (0.157, 0.135, 0.117)), daylight.outputs[0])
         dark = sh.vector("ADD", dark, sh.times(softbox, sh.ramp(facing, 0.12, 0.68, 0.42, 1)))
         real = sh.diffuse(sh.times(mixin, (0.044, 0.039, 0.036)))
-        return sh.finish(sh.add(sh.emit(dark), real))
+        broad = sh.connect(
+            sh.node("BsdfToon", component="DIFFUSE"),
+            {0: sh.times(mixin, (0.249, 0.213, 0.189)), 1: 0.56, 2: 0.07, "Normal": (-0.16, -0.902, 0.402)},
+        )
+        # Painting a continuous patch of light across the mouth keeps the fine
+        # lip geometry from casting horizontal bands as the head tilts.
+        shaded = sh.add(sh.emit(dark), real, broad)
+        mask = sh.node("VertexColor", "Soft light", layer_name="Cheeks").outputs["Color"]
+        daylight_fill = sh.times((0.259, 0.217, 0.196), daylight.outputs[0])
+        fill = sh.vector("ADD", (0.285, 0.182, 0.21), daylight_fill)
+        painted = sh.emit(sh.times(base, fill))
+        return sh.finish(sh.connect(sh.node("MixShader"), {0: mask, 1: shaded, 2: painted}))
     front = sh.times(mixin, sh.ramp(facing, 0.01, 0.17, 0.31, direct))
     light = sh.toon(front, angle, soft)
-    rim = sh.diffuse(sh.times(mixin, (0.076, 0.061, 0.056) if kind == "Face" else (0.164, 0.177, 0.15)))
+    rim = sh.diffuse(sh.times(mixin, (0.164, 0.177, 0.15)))
     if kind in {"Hair", "Silk", "Skin", "Horn"}:
         toward = sh.vector("DOT_PRODUCT", n, (0.962, 0.04, 0.277))
         radiance = sh.math("MULTIPLY", sh.ramp(toward, 0.73, 0.93), sh.ramp(facing, 0.025, 0.185))
@@ -193,16 +204,32 @@ def paint(obj, group, points, materials):
         blush = 0.33 * bell(abs(x), 105, 48) * bell(y, 641, 29)
         color = mix(read(mesh), pigment, 0.8)
         color = mix(color, linear(np.array([0.921, 0.35, 0.47])), blush)
-        highlight = (abs(x - 1 + 0.16 * (y - 652)) / 6.2) ** 1.3 + (abs(y - 652) / 8.5) ** 1.2
-        color += smooth(1.37, 0.62, highlight)[:, None] * [0.92, 0.83, 0.75]
-        color *= (
-            1
-            - (0.33 * smooth(1.3, 0.47, ((x + 6 - 0.33 * (y - 666)) / 5.2) ** 2 + ((y - 665) / 7.7) ** 2))[
-                :, None
-            ]
-        )
+        highlight = (abs(x - 1 + 0.16 * (y - 652)) / 5.44) ** 1.3 + (abs(y - 652) / 7.64) ** 1.2
+        color += smooth(1.37, 0.62, highlight)[:, None] * [0.837, 0.765, 0.69]
+        nose = smooth(1.24, 0.42, ((x + 4 - 0.30 * (y - 666)) / 3.79) ** 2 + ((y - 665) / 6.16) ** 2)
+        color *= (1 - 0.148 * nose - 0.048 * bell(x, 0, 14) * bell(y, 733, 4.9))[:, None]
+        mask = smooth(590, 645, y) * smooth(786, 748, y) * smooth(133, 58, abs(x)) * smooth(90, 141, z)
+        mask *= 0.928 - 0.1 * bell(x, 0, 29) * bell(y, 658, 24)
+        attr(mesh, "Cheeks", np.column_stack([mask] * 3))
         attr(mesh, "Portrait", color)
         attr(mesh, "Pigment", color)
+    elif group == "Hands" and kind == "Skin":
+        from binding import HAND, WRIST
+
+        u, t, depth = ((np.column_stack((abs(x), 600 - y, z)) - WRIST) @ HAND).T
+        # A warm thenar pad, a cooler hollow, and two fine folds across the palm.
+        pad = bell(u, -32, 27) * bell(t, 79, 31)
+        soft = bell(t, 144, 16) + 0.54 * bell(t, 229, 12) + smooth(210, 271, t)
+        center = bell(u, 0, 25) * bell(t, 94, 26)
+        crease = bell(u, -11 - 0.008 * (t - 58) ** 2, 3.7) * bell(t, 81, 39)
+        crease += bell(t, 122 - 0.18 * u - 0.003 * u * u, 3.3) * bell(u, 8, 39)
+        crease += 0.49 * bell(t, 32.0 + 0.18 * u, 3.51) * bell(u, 0, 28)
+        face = smooth(3, 15, depth)
+        c = mix(read(mesh), linear(np.array([0.877, 0.385, 0.392])), 0.21 * pad + 0.21 * soft)
+        c *= 1 - ((0.27 * crease + 0.091 * center) * face)[:, None]
+        c += ((0.071 * pad + 0.025 * soft) * face)[:, None] * [1, 0.48, 0.29]
+        attr(mesh, "Portrait", c)
+        attr(mesh, "Pigment", c)
     elif kind == "Hair":
         wave = np.abs(x) + 0.13 * z
         streak = (
@@ -233,7 +260,7 @@ def paint(obj, group, points, materials):
             (3.4, -8.9, 3.5, 4.1, 1.82),
             (10, -7, 1.4, 1.2, 0.59),
             (-side * 31, 8.6, 2.7, 1.61, 0.67),
-            (0, 23, 14, 7, 0.18),
+            (0, 23, 14, 7, 0.109),
         ]:
             q = ((dx - xx) / rx) ** 2 + ((dy - yy) / ry) ** 2
             fire += (smooth(1.36, 0.57, q) * g)[:, None] * [0.94, 0.82, 1.2]

@@ -134,6 +134,10 @@ def bind(scene, joints, facial=None):
         look.paint(obj, group, points, paints)
         if facial:
             facial(obj, group, points)
-        skin(obj, arm, binding.weights(group, obj.name, points))
+        hand_edges = None
+        if group == "Hands" and obj.name.startswith("Hand"):
+            hand_edges = np.empty((len(obj.data.edges), 2), "i")
+            obj.data.edges.foreach_get("vertices", hand_edges.ravel())
+        skin(obj, arm, binding.weights(group, points, hand_edges))
         look.outline(obj, group, ink)
     return arm
