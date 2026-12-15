@@ -6,6 +6,8 @@
 
 ## 查看模型
 
+两段无声 MP4 均为 60 fps，可直接播放。[肖像动画](renders/idle.mp4) 用 8 秒展示转头、眨眼、微笑和展翼。[全身环绕](renders/turntable.mp4) 用 16 秒绕角色一周，能看到长发和龙尾的摆动。
+
 用支持 WebGL 2 的 Chrome 或 Edge 打开 [WhiteDragon.html](WhiteDragon.html)。文件内含模型、原画和渲染程序，可直接离线查看。静态图另有[全身](renders/full.png)、[肖像](renders/portrait.png)和[脸部特写](renders/face.png)。
 
 - 默认显示全身，循环播放 8 秒的待机动画。系统开启「减少动态效果」时，点击播放按钮启动动画。
@@ -41,3 +43,14 @@ python src/portraits.py
 ```
 
 `src/preview.py` 默认读取 `../references/gpt/zipzippipe-bilibili-1238613841710940181-01.png`。原图放在其他目录时，可用 `--sheet` 指定同一份 2048 × 1152 PNG。
+
+### 重新渲染视频
+
+视频脚本通过 Chrome 逐帧读取 `WhiteDragon.html` 中的动作，叠加星空和水面，用 FFmpeg 的 `libx264` 编码。生成预览页后，在装有 Node.js、Chrome 和 FFmpeg 的环境中运行以下命令。
+
+```powershell
+npm install --no-save --no-package-lock playwright
+node src/movies.cjs
+```
+
+若 Chrome 和 Node.js 位于 Windows，FFmpeg 位于 WSL，将第二条命令换成 `node src/movies.cjs --wsl`。
