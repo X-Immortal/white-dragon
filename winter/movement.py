@@ -266,13 +266,17 @@ def curls(t):
         transit = bump(time, 4.37, 0.28) + 0.62 * bump(time, 2.27, 0.27) + 0.56 * bump(time, 9.18, 0.38)
         bend = 1 - spread - reach
         if name == "Thumb":
+            # The thumb trails each change of direction during the wave.
             # Opposition brings the pad over the palm when she cups the ice.
+            lag = between(t, 2.7, 2.97, 3.93, 4.17) * sin(10.56 * (t - 2.92))
+            flex = 6 * bend + 1.4 * spread - 4 * reach - 6 * cup
+            fan = -1.2 * spread + 9 * reach
             yield (
                 name,
                 [
-                    (6 * bend + 1.4 * spread - 4 * reach - 6 * cup, -6.2 * cup, -1.2 * spread + 9 * reach),
-                    (6 * transit + 6 * spread + 3 * reach, 2 * cup, 3 * reach),
-                    (4 * bend + 2 * spread, 0, -4 * bend - 3 * cup),
+                    (flex - 1.38 * lag, -6.2 * cup + 1.08 * lag, fan + 3.74 * lag),
+                    (6 * transit + 6 * spread + 3 * reach - 2.4 * lag, 2 * cup, 3 * reach),
+                    (4 * bend + 2 * spread - 2 * lag, 0, -4 * bend - 3 * cup - 1.35 * lag),
                 ],
             )
             continue
