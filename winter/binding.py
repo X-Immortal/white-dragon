@@ -127,18 +127,29 @@ def hand_weights(pos, edges):
     if edges is None:
         return weights
 
-    # Blend the thumb web along the skin. Euclidean neighbours would link
-    # the facing sides of adjacent fingers when the hand opens.
+    # Relax weights along mesh edges, keeping facing fingers independent.
     p, q = np.concatenate((edges, edges[:, ::-1])).T
     scale = 1 / np.linalg.norm(pos[q] - pos[p], axis=1)
-    influence = (scale / np.bincount(p, weights=scale)[p])[:, None]
-    amount = 0.66 * smooth(210, 153, t)[:, None]
-    current = np.column_stack(list(weights.values()))
-    for _ in range(72):
-        adjacent = np.zeros_like(current)
-        np.add.at(adjacent, p, current[q] * influence)
-        current += amount * (adjacent - current)
-    return dict(zip(weights, current.T))
+    influence = scale / np.bincount(p, weights=scale)[p]
+
+    def blend(amount, steps):
+        mask = amount[p] > 0
+        targets, indices = np.unique(p[mask], return_inverse=True)
+        neighbours, factors = q[mask], influence[mask]
+        amount = amount[targets]
+        for values in weights.values():
+            if not values[neighbours].any():
+                continue
+            for _ in range(steps):
+                near = np.bincount(indices, weights=values[neighbours] * factors)
+                values[targets] += amount * (near - values[targets])
+
+    blend(0.66 * smooth(210, 153, t), 72)
+    # Let the skin between the thumb and index finger stretch across a wider area.
+    web = smooth(-25, -54, u) * smooth(-124, -87, u)
+    blend(0.84 * web * smooth(55, 90, t) * smooth(168, 130, t), 800)
+    blend(0.72 * smooth(95, 142, t) * smooth(208, 167, t), 120)
+    return weights
 
 
 def weights(group, points, hand_edges=None):

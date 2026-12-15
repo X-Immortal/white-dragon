@@ -92,7 +92,7 @@ def animate(arm, frames):
             )
 
 
-def skin(obj, arm, weights):
+def skin(obj, arm, weights, *, units=200):
     if len(weights) == 1:
         # Bone parenting keeps the many rigid beads and chain links cheap to edit.
         parent = next(iter(weights))
@@ -105,11 +105,11 @@ def skin(obj, arm, weights):
         obj.matrix_parent_inverse = m.inverted()
         return
     obj.parent = arm
-    # Round cumulative weights so each vertex keeps exactly 200 units across all joints.
+    # Round cumulative weights so the joint contributions still sum to one.
     cumulative = np.cumsum(list(weights.values()), axis=0)
     if not np.allclose(cumulative[-1], 1.0):
         raise ValueError(f"Unbalanced bone weights on {obj.name}")
-    boundaries = np.rint(cumulative * 200).astype("i")
+    boundaries = np.rint(cumulative * units).astype("i")
     for joint, levels in zip(weights, np.diff(boundaries, axis=0, prepend=0)):
         selection = np.flatnonzero(levels)
         if not len(selection):
@@ -117,7 +117,7 @@ def skin(obj, arm, weights):
         g = obj.vertex_groups.new(name=joint)
         order = selection[np.argsort(levels[selection])]
         for indices in np.split(order, np.flatnonzero(np.diff(levels[order])) + 1):
-            g.add(indices.tolist(), levels[indices[0]] / 200, "REPLACE")
+            g.add(indices.tolist(), levels[indices[0]] / units, "REPLACE")
     deform = obj.modifiers.new("Deform", "ARMATURE")
     deform.object = arm
     deform.use_deform_preserve_volume = True
@@ -138,6 +138,7 @@ def bind(scene, joints, facial=None):
         if group == "Hands" and obj.name.startswith("Hand"):
             hand_edges = np.empty((len(obj.data.edges), 2), "i")
             obj.data.edges.foreach_get("vertices", hand_edges.ravel())
-        skin(obj, arm, binding.weights(group, points, hand_edges))
+        weights = binding.weights(group, points, hand_edges)
+        skin(obj, arm, weights, units=1600 if hand_edges is not None else 200)
         look.outline(obj, group, ink)
     return arm

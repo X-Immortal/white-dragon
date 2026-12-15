@@ -4,7 +4,7 @@ from math import sin
 
 import numpy as np
 from binding import HAND, LEFT, SIDES, UP, Joint
-from exposures import CHEST, HEAD
+from exposures import ARM, CHEST, FINGERS, HEAD
 from movement import (
     FPS,
     LENGTH,
@@ -60,8 +60,8 @@ def core(i):
     for side, mirror in SIDES:
         sign = mirror[0, 0]
         right = side == "R"
-        time = 0 if right else t
-        clav, u, f, r, hand, _, _ = solve_arm(time)
+        pose = 0 if right else i
+        clav, u, f, r, hand = solve_arm(ARM[pose])
         armroll = 2.5 * sin(2.23 * t + 0.31)
         settle = rot(armroll - 4 * catch(t), 0, 2 + 1.8 * wave(t)) if right else LEFT
 
@@ -73,7 +73,7 @@ def core(i):
         add("Forearm", u.T @ f)
         add("Radius", f.T @ r)
         add("Wrist", r.T @ hand)
-        for digit, local in curls(time):
+        for digit, local in curls(FINGERS[pose]):
             for n, angles in enumerate(local, 1):
                 add(f"{digit}.{n}", HAND @ rot(*angles) @ HAND.T)
         p = t + sign * 0.073

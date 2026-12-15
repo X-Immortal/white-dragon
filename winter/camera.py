@@ -27,7 +27,7 @@ def marks(performance, joints):
     for sample in performance:
         pose = transforms(sample, joints)
         eyes.append((pose["Head"] @ [0, 0, 154, 1])[:3])
-        hands.append((pose["Wrist.L"] @ [*(WRIST + HAND @ [4, 127, 36]), 1])[:3])
+        hands.append((pose["Wrist.L"] @ [*(WRIST + HAND @ [-5, 111, 37]), 1])[:3])
     return np.array(eyes), np.array(hands)
 
 
@@ -43,23 +43,36 @@ def snowfall(t, hand):
         (4.24, 534, 676, 501),
         (4.74, 594, 336, 576),
         (5.11, 528, 152, 617),
-        (5.56, 743, 29, 677),
-        (5.92, 715, -155, 641),
-        (6.31, 667, -359, 620),
+        (5.56, 741, 39, 673),
+        (5.92, 764, -85, 701),
+        (6.15, 688, -162, 715),
+        (6.34, 573, -240, 721),
     )
-    bounce = 5 * np.sin((t - 6.25) * 8.2)
-    held = hand + np.array([0, 40 + bounce, 0])
-    caught = blend(ease(t, 5.815, 6.33), fall, held)
+    # Let the crystal finish its drift as the hand yields, then float back up.
+    float_offset = curve(
+        t,
+        (6.07, 13, 106, 10),
+        (6.18, 5, 63, 20),
+        (6.24, 4, 46, 28),
+        (6.32, 4, 56, 34),
+        (6.47, 3, 64, 38),
+        (6.74, 0, 55, 26),
+        (7.33, -4, 48, 5),
+        (7.78, -26, 69, -5),
+        (8.04, -23, 64, -7),
+        (8.25, 4, 82, 24),
+    )
+    caught = blend(ease(t, 5.89, 6.24), fall, hand + float_offset)
     rise = curve(
         t,
-        (8.0, 309, -224, 583),
-        (8.32, 364, -129, 653),
+        (8.0, 258, -204, 597),
+        (8.32, 375, -117, 664),
         (8.57, 389, 57, 698),
         (8.91, 173, 425, 810),
         (9.32, -490, 720, 1179),
         (10, 70, 1626, 1780),
     )
-    return blend(ease(t, 8.05, 8.34), caught, rise)
+    return blend(ease(t, 8.12, 8.38), caught, rise)
 
 
 def track(eyes, i):
@@ -106,18 +119,19 @@ def position(t, focus, hand):
             pitch,
             shift,
             tilt,
-            4.9 + 3.3 * focus_wave,
-            0.13 + 0.18 * focus_wave,
+            4.9 + 5.2 * focus_wave,
+            0.13 + 0.26 * focus_wave,
         )
     if t < BREATH:
         f = ease(t, 5.66, 7.16)
-        center = hand + [12, 80.0 - 39 * ease(t, 5.87, 6.42), 7]
+        height = 85 - 63 * ease(t, 5.96, 6.32) + 18 * ease(t, 6.36, 6.74)
+        center = hand + [20, height + 6, 28]
         return (
             center,
             0.588 - 0.128 * f,
-            0.214 - 0.052 * f,
-            -56.5 + 12 * f,
-            7.5 + 2.0 * f,
+            0.237 - 0.063 * f,
+            -50.5 + 8.5 * f,
+            6.8 + 1.6 * f,
             0.018,
             -3 + 0.79 * f,
             8.4,
@@ -129,7 +143,7 @@ def position(t, focus, hand):
         angle = -26 + 16 * f
         settle = ease(t, 8.11, 8.97)
         return (
-            [x * 0.71, y - 79 + 102 * settle, z],
+            [x * 0.71, y - 86 + 109 * settle - 12 * between(t, 7.1, 7.42, 7.64, 7.92), z],
             1.238 - 0.23 * f,
             0.544 - 0.15 * follow,
             angle,
@@ -160,7 +174,9 @@ def animate(scene, cam, day, eyes, hands):
     motion = []
     light = []
     for i, t in enumerate(TIMES):
-        target, distance, width, yaw, pitch, shift, tilt, stop, bias = position(t, track(eyes, i), hands[i])
+        # The camera settles behind the wrist, keeping the dip on contact visible.
+        follow = blend(0.56, hands[i], hands[max(0, i - 5)])
+        target, distance, width, yaw, pitch, shift, tilt, stop, bias = position(t, track(eyes, i), follow)
         frame(cam, to_world(target), distance, width, yaw, pitch, shift, tilt, stop)
         direction = np.asarray(cam.location) - to_world(target)
         point = to_world(blend(bias, eyes[i], hands[i]))

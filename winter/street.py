@@ -300,5 +300,5 @@ def fruit(col):
             candy.ellipse(p, [0.023, 0.022, 0.0245], paint("ad1620") * rng.uniform(0.61, 0.95), n=16)
             candy.ellipse(top + [-0.009, 0.005, 0.011], [0.004, 0.001, 0.003], [1.52, 0.85, 0.51])
     market.build(col, "Stall and fruit stems", material("Pear wood", light=0.14, texture=23.0))
-    berries.build(col, "Apples", material("Russet apples", shine=0.122, light=0.28, texture=49.0))
+    berries.build(col, "Apples", material("Russet apples", shine=0.0036, light=0.28, texture=49.0))
     candy.build(col, "Candied hawthorn", material("Toffee", shine=0.41, light=0.25))

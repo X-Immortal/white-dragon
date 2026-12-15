@@ -17,5 +17,7 @@ def read(name: str):
 
 
 FACE = read("expression")
+ARM = read("arm")
+FINGERS = read("fingers")
 HEAD = np.column_stack([FACE[k] for k in ("pitch", "turn", "tilt")])
 CHEST = np.column_stack([FACE[k] for k in ("lean", "twist", "sway")])
