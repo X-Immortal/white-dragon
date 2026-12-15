@@ -4,6 +4,10 @@
 
 ![白龙娘正面、侧面和背面](renders/three-views.png)
 
+## 动画短片《第一束光》
+
+白龙娘从终端里探出头，借来一个光标，在夜空里画出一头鲸。[播放短片](renders/first-light.mp4)（68 秒，1080p，60 fps）。视频内含普通话合成配音、立体声配乐和中文字幕，单独发送 MP4 即可观看。剪辑时可另取 [SRT 字幕](renders/subtitles/first-light.srt)。
+
 ## 查看模型
 
 两段无声 MP4 均为 60 fps，可直接播放。[肖像动画](renders/idle.mp4) 用 8 秒展示转头、眨眼、微笑和展翼。[全身环绕](renders/turntable.mp4) 用 16 秒绕角色一周，能看到长发和龙尾的摆动。
@@ -44,7 +48,7 @@ python src/portraits.py
 
 `src/preview.py` 默认读取 `../references/gpt/zipzippipe-bilibili-1238613841710940181-01.png`。原图放在其他目录时，可用 `--sheet` 指定同一份 2048 × 1152 PNG。
 
-### 重新渲染视频
+### 重新渲染肖像动画和全身环绕
 
 视频脚本通过 Chrome 逐帧读取 `WhiteDragon.html` 中的动作，叠加星空和水面，用 FFmpeg 的 `libx264` 编码。生成预览页后，在装有 Node.js、Chrome 和 FFmpeg 的环境中运行以下命令。
 
@@ -54,3 +58,18 @@ node src/movies.cjs
 ```
 
 若 Chrome 和 Node.js 位于 Windows，FFmpeg 位于 WSL，将第二条命令换成 `node src/movies.cjs --wsl`。
+
+### 重新渲染《第一束光》
+
+[短片脚本](film/movie.py) 直接读取 `WhiteDragon-Idle.glb` 的网格、骨骼和表情。镜头、表演和星鲸动画由 `film/` 下的脚本控制。口型取自独立人声，光环随立体声混音的频谱变化。
+
+原版短片目录 `../first-light/` 需包含 `dialogue.py`、`dialogue.flac` 和 `build/mix.wav`。若缺少混音，在该目录的原版 Python 环境中运行 `python score.py`。短片使用 Windows 字体目录中的 Noto Serif SC、微软雅黑、Baskerville Old Face、Consolas、Times New Roman 和 Segoe UI Symbol。可用环境变量 `FILM_FONTS` 指定目录。
+
+安装本项目的 Python 依赖后，在 Windows 上运行以下命令。若 FFmpeg 安装在 Windows 的 PATH 中，省略 `--wsl`。
+
+```powershell
+python film/movie.py --wsl --output first-light.mp4
+python film/movie.py --wsl --start 32 --end 40 --width 1280 --output whale.mp4
+```
+
+默认生成 1920 × 1080、60 fps 的 MP4，完整渲染还会在输出目录的 `subtitles/` 下写出 SRT。加 `--clean` 可去掉对白字幕，完整渲染时 SRT 与视频放在一起。
