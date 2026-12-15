@@ -278,8 +278,10 @@ def skin(group: str, vertices: Array, joints: dict[str, int]):
         contact = smooth(910, 1085, y) * smooth(1580, 1450, y) * smooth(182, 306, u) * smooth(-200, -305, z)
         ids[:, 2] = np.where(x > 0, joints["Wing.L"], joints["Wing.R"])
         weights[:, 2] = np.rint(contact * 65535)
-        weights[:, 1] = np.rint(weights[:, 1] * (1 - contact))
-        weights[:, 0] = 65535 - weights[:, 1] - weights[:, 2]
+        # Split the remaining integer weight so rounding cannot underflow the head slot.
+        remaining = 65535 - weights[:, 2]
+        weights[:, 1] = np.rint(remaining * (weights[:, 1] / 65535.0))
+        weights[:, 0] = remaining - weights[:, 1]
         return ids, weights
     if group in {"Silk", "Brooch", "Bodice embroidery", "Torso"}:
         return pair("Root", "Chest", smooth(1840, 1170, y))

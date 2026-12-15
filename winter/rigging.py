@@ -105,8 +105,12 @@ def skin(obj, arm, weights):
         obj.matrix_parent_inverse = m.inverted()
         return
     obj.parent = arm
-    for joint, weight in weights.items():
-        levels = np.rint(np.broadcast_to(np.clip(weight, 0, 1), len(obj.data.vertices)) * 200).astype("i")
+    # Round cumulative weights so each vertex keeps exactly 200 units across all joints.
+    cumulative = np.cumsum(list(weights.values()), axis=0)
+    if not np.allclose(cumulative[-1], 1.0):
+        raise ValueError(f"Unbalanced bone weights on {obj.name}")
+    boundaries = np.rint(cumulative * 200).astype("i")
+    for joint, levels in zip(weights, np.diff(boundaries, axis=0, prepend=0)):
         selection = np.flatnonzero(levels)
         if not len(selection):
             continue
