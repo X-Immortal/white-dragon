@@ -66,11 +66,14 @@ def scales(model, curve):
         s = i + length - 0.097 * sin(2 * pi * length) ** 2
         curl = (0.051 * relief + 0.012 * (1 + length)) * smooth(rows, rows - 6, s)
         grid = curve.point(s, a, curl)
-        gleam = bell(width, -0.13, 0.32) * bell(length, 0.08, 0.71)
-        shade = 0.024 + 0.132 * abs(sin(a)) + 0.25 * smooth(0.81, 1, np.maximum(abs(u), abs(v)))
-        shade += 0.18 * smooth(0.61, 1, length) - 0.05 * gleam
-        tint = mix("fffbff", "917ab6", shade)
-        tint = mix(tint, "fffaff", 0.47 * gleam)
+        # Light runs down the bevel, leaving a fine violet line below each scale.
+        gleam = bell(width, -0.14, 0.21) * bell(length, 0.18, 0.57)
+        edge = np.maximum(abs(u), abs(v))
+        shade = 0.035 + 0.13 * abs(sin(a)) + 0.17 * smooth(0.70, 1, edge)
+        shade += 0.19 * smooth(0.15, 0.96, length) * edge + 0.11 * smooth(-0.2, -0.86, length)
+        shade += 0.064 * sin(a * 3 - i * 0.41) * bell(length, 0, 0.53)
+        tint = mix("fffbff", "8772b2", shade)
+        tint = mix(tint, "fffaff", 0.56 * gleam)
         model.surface("Pearlescent scales", grid, tint, Finish.HORN)
 
 

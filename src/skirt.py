@@ -72,36 +72,30 @@ def skirt_grid(t, u):
 
 def skirt(model: Sculpture):
     model.group = "Skirt"
-    t, u = samples(193), samples(221).T
+    t, u = samples(193), samples(295).T
     points, a, flutes, ruffle, fold, free = skirt_grid(t, u)
     x, y = points[..., 0], points[..., 1]
-    shade = 0.028 + 0.071 * (1 - flutes) + 0.14 * bell(flutes, -0.8, 0.24) + 0.11 * ruffle
-    shade += 0.07 * bell(sin(a), 0.92, 0.22) + 0.22 * bell(y, 1893, 127)
-    shade += 0.22 * free * bell(cos(fold), -0.58, 0.4)
-    # The belt pulls the satin into shallow V folds which broaden down the front.
-    midline = 56 + 0.19 * (y - 1970)
-    pitch = y - 0.19 * x + 1.07 * abs(x - midline)
-    glints = smooth(1820, 1930, y) * smooth(2720, 2190, y) * smooth(0.08, 0.89, cos(a))
-    crease = np.zeros_like(y)
-    for level, width in [(1958, 23), (2053, 28), (2172, 38), (2330, 48), (2513, 64)]:
-        crease += smooth(level - 1.8 * width, level, pitch) * smooth(level + width * 0.58, level, pitch)
-        crease -= 0.57 * bell(pitch, level + width, width * 0.63)
-    shade += glints * (0.27 * crease - 0.013)
-    # Long silk glints taper from the belt and follow the diagonal of the wrap.
-    fold_axis = 9.8 * a + 0.49 + 1.1 * t + 0.31 * sin(6 * t + 4 * a)
-    highlight = smooth(0.19, 0.35, t) * smooth(1, 0.92, t)
-    shade += highlight * (
-        0.18 * bell(sin(fold_axis), -0.87, 0.094) - 0.12 * bell(sin(fold_axis), -0.36, 0.43)
-    )
+    shade = 0.055 + 0.074 * (1 - flutes) + 0.10 * bell(flutes, -0.8, 0.30) + 0.105 * ruffle
+    shade += 0.07 * bell(sin(a), 0.92, 0.22) + 0.17 * bell(y, 1893, 120)
+    shade += 0.17 * free * bell(cos(fold), -0.58, 0.4)
+    # A fan of long creases spreads from the waist into the train.
     side = smooth(-0.18, 0.75, cos(a))
-    line = x - (y - 1805) * 0.142
-    drape = sin(0.031 * line + 0.13 * sin(y * 0.011) + 0.35 * sin(0.02 * line))
-    spread = smooth(1891, 2650, y) * smooth(4256, 3915, y)
-    shade += spread * side * (0.219 * bell(drape, -0.7, 0.22) - 0.15 * bell(drape, -0.13, 0.36))
-    tint = mix("fffdff", "c5acdf", np.clip(shade, 0, 0.9))
-    tint = mix(
-        tint, "fffefe", (0.24 * bell(flutes, 0.71, 0.32) + 0.11 + 0.14 * bell(drape, 0.61, 0.73)) * side
-    )
+    axis = 9.8 * a + 0.49 + 1.1 * t + 0.31 * sin(6 * t + 4 * a)
+    shade += (1 - side) * (0.23 * bell(sin(axis), -0.87, 0.17) - 0.15 * bell(sin(axis), -0.36, 0.43))
+    spread = smooth(1960, 2470, y) * smooth(4286, 3915, y)
+    for origin, slope, width in [(-215, -0.046, 46), (-132, 0.139, 35), (17, 0.23, 58), (211, 0.18, 48)]:
+        across = x - origin - (y - 1980) * slope
+        breadth = width * (0.49 + 1.4 * t) * (0.71 + 0.33 * sin(6 * t + origin))
+        crease = smooth(-0.26, 0.19, across / breadth) * smooth(1.7, 0.12, across / breadth)
+        shade += side * spread * (0.245 * crease - 0.12 * bell(across, -breadth, breadth))
+    # The sash casts a series of tapering V-shaped shadows on the silk.
+    offset = x - (20 + 0.16 * (y - 1970))
+    glints = smooth(1815, 1905, y) * smooth(2750, 2220, y) * smooth(0.08, 0.77, cos(a))
+    for level, width, slope in [(1974, 34, 0.91), (2087, 42, 1.1), (2236, 49, 1.3), (2420, 58, 1.64)]:
+        pitch = y - 0.18 * x + slope * abs(offset)
+        crease = smooth(level - 1.6 * width, level, pitch) * smooth(level + width, level - 14, pitch)
+        shade += glints * (0.335 * crease - 0.1 * bell(pitch, level + width, width))
+    tint = mix("fffeff", "bfa7dc", np.clip(shade, 0, 0.92))
     train = model.surface("Open train", points, tint, Finish.SILK)
     # Share the vertices above the split so the seam closes even in silhouette.
     seam = np.flatnonzero(y[:, 0] <= 2228)
@@ -162,7 +156,9 @@ def side_panels(model):
     z -= spread * (17 * flutes + 23 * bell(u, 0, 0.15) * cos((y - 1880) * 0.014))
     grid = xyz(x, y, z)
     shade = 0.078 + 0.16 * (1 - flutes) + 0.24 * bell(u, 0.98, 0.16) + 0.2 * bell(u, 0.09, 0.05)
-    tint = mix("fffaff", "ac93cb", shade)
+    folds = sin(11 * pi * u + 0.7 * sin(t * 4))
+    shade += 0.18 * bell(folds, -0.77, 0.2) - 0.1 * bell(folds, -0.04, 0.38)
+    tint = mix("fffcff", "bba3d8", np.clip(shade, 0, 0.96))
     model.surface("Side train", grid, tint, Finish.SILK, reverse=True)
     for edge in [0, -1]:
         path = grid[:, edge]

@@ -255,44 +255,54 @@ def eye_color(x, y, side):
     r = sqrt((dx / 33.8) ** 2 + ((dy + 1.75) / 36.4) ** 2)
     shadow_edge = y - (593.5 + 0.0024 * (x - 70) ** 2)
     white = mix(
-        "fffaff", "bda8c3", 0.51 * smooth(2.1, -2.3, shadow_edge) + 0.22 * smooth(15, 1, lid_distance)
+        "fffafb", "c6afc5", 0.37 * smooth(2.6, -2.8, shadow_edge) + 0.29 * smooth(16, 1, lid_distance)
     )
     white = mix(white, "d88c9a", 0.54 * smooth(60, INNER_CORNER, x) + 0.24 * smooth(139, OUTER_CORNER, x))
 
-    # Soft light below the pupil meets a darker rim under the upper lid.
-    iris = mix("433061", "a08adb", smooth(-19, 11, dy))
-    iris = mix(iris, "342040", 0.34 * smooth(8, 0, lid_distance))
-    iris = mix(iris, "7370ca", 0.43 * bell(dy, -2, 10) * bell(abs(dx), 19, 9))
-    arc = dy - 0.014 * (dx + 2) ** 2
-    iris = mix(iris, "c9b6ec", 0.64 * smooth(-1.5, 1.1, arc))
-    iris = mix(iris, "ecd6ff", 0.84 * bell(dx, -1, 19) * bell(dy, 21, 12))
-    facet = abs(dx - 1.6 * side) - 0.52 * dy
-    iris = mix(iris, "8072be", 0.24 * bell(facet, 3, 2.8) * bell(dy, 10, 7))
-    iris = mix(iris, "e0cbff", 0.41 * bell(facet, 8, 2) * bell(dy, 14.5, 6))
-    iris = mix(iris, "8065b2", 0.36 * smooth(0.74, 0.97, r))
-    rim = mix("271937", "8c6896", smooth(0, 29, dy))
-    iris = mix(iris, rim, smooth(0.916, 0.982, r))
-    glow = ((dx - 0.9 * side) / 11.5) ** 2 + ((dy - 24) / 8.2) ** 2
-    iris = mix(iris, "fff4ff", 0.40 * smooth(1.65, 0.44, glow))
-    iris = mix(iris, "ebeaff", 0.51 * bell(r, 0.813, 0.037) * bell(dy, 12, 7))
+    # Indigo beneath the lid, a translucent lilac crescent below the pupil.
+    iris = mix("473464", "a691dc", smooth(-22, 9, dy))
+    iris = mix(iris, "31203d", 0.30 * smooth(10, 0, lid_distance))
+    iris = mix(iris, "7475d4", 0.48 * bell(dy, -2, 11) * bell(dx + side * 20, 0, 15))
+    arc = dy - 0.016 * (dx + 2) ** 2
+    iris = mix(iris, "cbb9ee", 0.57 * smooth(-2.1, 1.9, arc))
+    iris = mix(iris, "f1dffd", 0.86 * bell(dx, -1, 19) * bell(dy, 22, 12))
+
+    # Slender, broken fans of light radiate towards the lower limbus.
+    angle = np.arctan2(dx, dy + 1)
+    spokes = 0.47 * cos(angle * 21 + 0.37 * side) + 0.33 * sin(angle * 13) + 0.2 * cos(angle * 31)
+    fan = smooth(0.26, 0.54, r) * smooth(0.94, 0.65, r) * smooth(-12, 9, dy)
+    iris = mix(iris, "69589c", 0.15 * fan * np.maximum(0, spokes))
+    iris = mix(iris, "f4ddff", 0.19 * fan * np.maximum(0, -spokes))
+    gleam = bell(r, 0.55, 0.18) * smooth(9.0, 20.0, dy)
+    iris = mix(iris, "fbeaff", 0.43 * gleam)
+    iris = mix(iris, "8f76c6", 0.32 * smooth(0.71, 0.95, r))
+    iris = mix(iris, "645098", 0.29 * bell(r, 0.86, 0.106) * smooth(17, -4, dy))
+    rim = mix("2e1f45", "b786aa", smooth(-3, 29, dy))
+    iris = mix(iris, rim, smooth(0.907, 0.989, r))
+    glow = ((dx + 2.2 * side) / 12.5) ** 2 + ((dy - 24) / 8) ** 2
+    iris = mix(iris, "fff1fe", 0.51 * smooth(1.55, 0.23, glow))
+    iris = mix(iris, "e3e8ff", 0.58 * bell(r, 0.81, 0.031) * bell(dy, 14, 7))
+    iris = mix(iris, "e7d7ff", 0.24 * bell(r, 0.683, 0.037) * bell(dy, 15, 5.2))
 
     px = dx + 1.35
-    pupil = sqrt((px / (4.97 - 1.03 * np.tanh(abs(dy) / 6))) ** 2 + (dy / 8.6) ** 2)
-    iris = mix(iris, "533e7a", 0.41 * bell(pupil, 0, 1.45))
-    core = mix("20112f", "4a3565", smooth(-7, 9, dy))
-    iris = mix(iris, core, smooth(1.12, 0.87, pupil))
-    iris = mix(iris, "b9a1db", 0.45 * bell(px, -0.62, 2.05) * bell(dy, 3.4, 3.1))
-    color = mix(white, iris, smooth(1.02, 0.977, r))
-    color = mix(color, "342239", 0.5 * smooth(3, 0, lid_distance))
+    pupil = sqrt((px / (5.37 - 1.03 * np.tanh(abs(dy) / 6))) ** 2 + (dy / 8.53) ** 2)
+    iris = mix(iris, "483074", 0.51 * bell(pupil, 0, 1.53))
+    core = mix("23102f", "51356e", smooth(-7, 9, dy))
+    iris = mix(iris, core, smooth(1.09, 0.85, pupil))
+    iris = mix(iris, "b897d6", 0.36 * bell(px, -0.55, 2.3) * bell(dy, 4.7, 3.6))
+    color = mix(white, iris, smooth(1.018, 0.977, r))
+    color = mix(color, "342239", 0.54 * smooth(3.2, 0, lid_distance))
 
-    # Both eyes catch the same light, high on the viewer's right.
+    # The main catchlight and its small satellite share a direction across the face.
     for cx, cy, rx, ry, slope, alpha in [
-        (side * 4.3 - 1.3, -10.1, 3.28, 3.75, 0.26 * side, 0.98),
-        (side * 10.0 - 1.3, -8.0, 1.31, 1.20, 0, 0.54),
-        (-side * 31.7, 8.6, 3.34, 1.85, -side * 0.22, 0.93),
+        (side * 4.8 - 1.3, -8.9, 3.55, 3.94, 0.2 * side, 1.0),
+        (side * 10.9 - 1.3, -6.9, 1.03, 1.22, 0, 0.73),
+        (-side * 31.1, 8.6, 3.13, 1.56, -side * 0.24, 0.88),
+        (-side * 24.5, 14.6, 1.21, 0.95, 0, 0.82),
+        (side * 20.1, 17.4, 1.32, 1.07, 0, 0.57),
     ]:
         q = ((dx - cx) / rx) ** 2 + ((dy - cy - slope * (dx - cx)) / ry) ** 2
-        color = mix(color, "fffaff", alpha * (0.84 * smooth(1.32, 0.52, q) + 0.16 * bell(q, 0, 3.4)))
+        color = mix(color, "fffaff", alpha * (0.82 * smooth(1.30, 0.59, q) + 0.18 * bell(q, 0, 4.3)))
     return color
 
 
@@ -321,7 +331,7 @@ def eyelids(model: Sculpture, side: int, name: str):
         x = 43 + 99 * t
         y = 560.4 + 0.00485 * (x - 106) ** 2 + side * (136 - x) * 0.01
         crease.append((x, y, 0.08 + 1.14 * sin(pi * t)))
-    accent("Double eyelid", crease, "b28189")
+    accent("Double eyelid", crease, "c18e91")
 
     # Share the rim vertices so the lash stays attached from oblique views.
     start, tip = INNER_CORNER - 2, 176 - 1.4 * side
@@ -339,8 +349,8 @@ def eyelids(model: Sculpture, side: int, name: str):
     d = rim + (crest - rim) * (1 - t)
     d -= (0.55 + 0.021 * tail) * tail
     d += smooth(0, 12, width) * (1.2 * sin(pi * t) + 0.7 * (1 - t))
-    c = mix("271527", "67364c", 0.44 * bell(t, 0.4, 0.38))
-    c = mix(c, "794858", 0.73 * smooth(138, 174, xx))
+    c = mix("301832", "82445c", 0.46 * bell(t, 0.4, 0.38))
+    c = mix(c, "ae6377", 0.73 * smooth(138, 174, xx))
     c = mix(c, "18071b", 0.8 * smooth(0.60, 0.99, t))
     c = mix(c, "bfa6c9", 0.58 * bell(xx + t * 29, 99, 8) * bell(t, 0.31, 0.1))
     c = mix(c, "a77998", 0.52 * bell(xx + t * 22, 114, 6) * bell(t, 0.46, 0.15))
@@ -358,7 +368,7 @@ def eyelids(model: Sculpture, side: int, name: str):
     xx = inside + (width + 0.09) * u
     yy = upper(xx) + (lower(x) - upper(x)) - 0.68 * (1 - v) ** 4
     d = lens(inside, yy, side) + 0.42 - (0.78 + 0.63 * v) * (xx - inside)
-    c = mix("4e2b43", "8a5267", 0.67 * smooth(0, 0.56, u))
+    c = mix("60324d", "a45768", 0.73 * smooth(0, 0.56, u))
     c = mix(c, "22101f", 0.87 * smooth(0.46, 0, v))
     c = mix(c, "352234", 0.48 * smooth(0.72, 1, u))
     model.surface(
@@ -396,12 +406,12 @@ def eyelids(model: Sculpture, side: int, name: str):
     accent(
         "Lower lash",
         [(123 + side, 625.6, 0.1), (124.2 + side, 627.2, 0.63), (125.8 + side, 629.1, 0.08)],
-        "996776",
+        "b17482",
     )
     accent(
         "Outer lower lash",
         [(131, 621.5, 0.06), (132.7, 623.4, 0.7), (134.8, 625.1 + side * 0.6, 0.06)],
-        "935b6c",
+        "b16b7a",
     )
     accent(
         "Brow",
@@ -413,7 +423,7 @@ def eyelids(model: Sculpture, side: int, name: str):
             (133, 515 + 2 * side, 0.78),
             (152, 521 + 3 * side, 0.16),
         ],
-        "846371",
+        "986e7b",
     )
     accent(
         "Brow glint", [(48, 518, 0.08), (65, 515, 0.83), (91, 512, 0.56), (121, 513, 0.1)], "d7b5bc", 2.68

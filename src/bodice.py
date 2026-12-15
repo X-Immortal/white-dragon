@@ -126,8 +126,15 @@ def bodice(model: Sculpture) -> None:
         seam = 1225 + 43 * bell(x, 144, 89)
         shade = 0.21 * smooth(1161, 1182, y) * smooth(1327, 1217, y)
         shade = shade + 0.18 * bell(y, seam, 21) + 0.09 * bell(x, 0, 9) * bell(y, 1406, 84)
-        fold = y + 76 * bell(x, 210, 126) - 0.20 * grid[..., 0]
-        shade += 0.15 * bell(fold, 1716, 21) + 0.24 * bell(fold, 1796, 30) + 0.13 * bell(fold, 1862, 24)
+        # Tension at the two laced seams gathers the silk above the diagonal sash.
+        fold = y + 0.68 * abs(grid[..., 0] - 37) - 0.18 * grid[..., 0]
+        for height, width in [(1720, 27), (1815, 33), (1886, 19)]:
+            shade += 0.205 * smooth(height - 1.65 * width, height, fold) * smooth(height + 17, height, fold)
+            shade -= 0.064 * bell(fold, height + 23, 19)
+        dart = x - (143 - 0.22 * (y - 1280))
+        shade += 0.17 * bell(dart, 0, 13) * bell(y, 1420, 142)
+        shade += 0.085 * bell(x, 205, 32) * bell(y, 1070, 91)
+        shade -= 0.12 * bell(y, 1118 - 0.35 * x, 15) * bell(x, 125, 65)
         color = mix(color, "ac96cd", shade * smooth(0.07, 0.7, cos(arc)))
         panel = model.surface(label, grid, color, Finish.SILK)
         along = torso(arc + 0.001, y, 5.2) - torso(arc - 0.001, y, 5.2)

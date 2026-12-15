@@ -53,13 +53,16 @@ def web(model, index):
 
     # Broken chevrons follow the tension between fingers.
     ridge = v - 0.32 * abs(u - 0.5)
-    tint = mix("a491c8", "fbf3ff", 0.14 + 0.79 * smooth(0, 1, v))
-    tint = mix(tint, "8b7ac0", 0.22 * bell(u, 0.93, 0.22) + 0.13 * bell(u, 0.04, 0.14))
-    glint = 0.16 * smooth(0.38, 0.87, v) + 0.19 * bell(ridge, 0.66, 0.056) + 0.16 * bell(ridge, 0.84, 0.048)
-    glint += 0.12 * bell(u, 0.5, 0.05) * bell(v, 0.71, 0.23)
-    chevron = v - 0.43 * abs(u - 0.5)
-    scales = smooth(0.23, 0.52, chevron) * smooth(0.91, 0.68, chevron)
-    glint += scales * (0.21 * smooth(0.24, 0.30, (chevron * 4) % 1) + 0.12 * bell(u, 0.55, 0.3))
+    tint = mix("9480bd", "fdf8ff", 0.07 + 0.70 * smooth(0, 1, v))
+    edge = bell(u, 0.95, 0.12) + bell(u, 0.03, 0.16)
+    tint = mix(tint, "7f6aaf", 0.22 * edge * smooth(0.95, 0.11, v))
+    # Faceted shadows fan from the knuckle and break up near the scalloped edge.
+    ridge = v - 0.50 * abs(u - 0.52)
+    bands = smooth(0.34, 0.4, ridge) - smooth(0.48, 0.54, ridge)
+    glint = 0.12 * smooth(0.38, 0.87, v) + 0.17 * smooth(0.59, 0.63, ridge)
+    glint += 0.12 * bell(u, 0.47, 0.22) + 0.14 * bands
+    glint += 0.28 * bell(u, 0.24 + 0.22 * v, 0.046) * bell(v, 0.35, 0.21)
+    glint += 0.07 * smooth(0.86, 0.91, ridge)
     tint = mix(tint, "fffaff", glint)
     model.surface("Wing membrane", grid, tint, Finish.THREAD)
     line = grid[-1]
@@ -78,7 +81,12 @@ def wings(model: Sculpture):
         shade = (
             0.18 + 0.15 * cos(a * 2) ** 2 + 0.13 * bell(t, 0.065, 0.09) + 0.14 * smooth(0.05, 0.89, cos(a))
         )
-        return mix("fffdff", "bca4d8", shade - 0.19 * bell(sin(a), -0.42, 0.2))
+        # Pearly plates continue down the leading edge.
+        line = 6 * t - 0.29 * abs(sin(2 * a))
+        scale = bell(sin(pi * line), 0, 0.33) * smooth(0.02, 0.15, t) * smooth(0.93, 0.54, t)
+        shade += 0.31 * scale - 0.19 * bell(sin(a), -0.42, 0.2)
+        shade -= 0.18 * bell(cos(3 * a), 0.79, 0.38)
+        return mix("fffdff", "b59cce", shade)
 
     t = samples(72)
     for i, controls in enumerate(LEADING):

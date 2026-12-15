@@ -23,7 +23,7 @@ vec4 drawInk(vec2 uv){
         outer=max(outer,stepZ>850.?1.:0.);
         border=max(border,smoothstep(35.,105.,stepZ));
     }
-    vec3 ink=mix(vec3(.115,.074,.17),s.rgb,.18);
-    float strength=max(outer*.97,max(border*.76,edge*.58));
+    vec3 ink=mix(vec3(.115,.074,.17),s.rgb,.105);
+    float strength=max(outer*.97,max(border*.79,edge*.56));
     return vec4(mix(s.rgb, min(s.rgb,ink),strength),1.);
 }

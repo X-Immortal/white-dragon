@@ -64,8 +64,11 @@ def cuffs(model):
     pt = xyz(px - 14 * fold, py + 71 * fold, pz)
     shoulder = arm(a, 1181 - 28 * bell(sin(a), 0.22, 0.52) + 425 * t, 6.5 + 54 * t)
     pt += (shoulder - pt) * smooth(0.43, 0.16, t)[..., None]
-    shade = 0.092 + 0.18 * (1 - ridge) + 0.27 * bell(t, 0.15, 0.14) + 0.19 * bell(x, -0.67, 0.27)
-    tint = mix("fffcff", "c2adde", shade)
+    shade = 0.08 + 0.13 * (1 - ridge) + 0.22 * bell(t, 0.15, 0.14) + 0.16 * bell(x, -0.67, 0.27)
+    # Taper the sleeve folds as they run up towards the clasp.
+    seam = sin(7 * a + 1.7 * t)
+    shade += t * (0.33 * smooth(-0.41, -0.9, seam) - 0.16 * bell(seam, 0.39, 0.49))
+    tint = mix("fffcff", "bda5d8", np.clip(shade, 0, 0.93))
     model.surface("Bell sleeve", pt, tint, Finish.SILK, loop=True)
     border(model, "Turned hem", pt[-1], 2.4, "9582ac", closed=True)
     border(model, "Pale seam", pt[-3], 1.8, "d8c9e8", closed=True)
@@ -116,22 +119,25 @@ def fall_grid(t, u):
 
 
 def drapes(model):
-    t, u = samples(158), samples(69).T
+    t, u = samples(158), samples(101).T
     grid, ripple, f, r = fall_grid(t, u)
     shade = (
         0.043
         + 0.081 * (1 - ripple)
         + 0.14 * bell(ripple, -0.63, 0.29)
-        + 0.27 * f * bell(sin(r), -0.74, 0.32)
+        + 0.19 * f * bell(sin(r), -0.74, 0.4)
         + 0.21 * bell(t, 0.18, 0.15)
     )
     shade += 0.15 * bell(u, 0.03, 0.012) + 0.15 * bell(u, 0.965, 0.014)
-    glint = cos(10 * pi * u + 1.7 * t + 0.3 * sin(7 * t))
-    shade += 0.14 * bell(glint, -0.935, 0.12) - 0.09 * bell(glint, -0.34, 0.44)
-    shade += f * (0.31 * smooth(-0.33, 0.64, cos(r + 1.14)) - 0.13 * bell(sin(r), 0.39, 0.38))
-    crease = sin(6 * pi * u + t * 3 + 0.3 * sin(9 * t))
-    shade += 0.21 * bell(crease, -0.71, 0.18) - 0.13 * bell(crease, -0.13, 0.38)
-    tint = mix("fffdff", "bda1d7", np.clip(shade, 0, 0.92))
+    # A narrow line of light on each fold opens up towards the embroidered hem.
+    glint = sin(10 * pi * u + 1.3 * t + 0.4 * sin(7 * t))
+    shade += f * (0.32 * smooth(-0.33, 0.45, cos(r + 1.14)) - 0.12 * bell(sin(r), 0.39, 0.4))
+    crease = 6 * pi * u + t * 3 + 0.3 * sin(9 * t)
+    width = 0.26 + 0.25 * (1 + cos(9 * t + 2 * u))
+    shade += 0.26 * smooth(-0.27, 0.0, sin(crease)) * smooth(width, 0, sin(crease))
+    shade += 0.16 * bell(glint, -0.90, 0.15) - 0.22 * bell(glint, -0.03, 0.58)
+    shade += 0.13 * smooth(0.05, 0.0, glint) * bell(u, 0.08, 0.12) * bell(t, 0.54, 0.36)
+    tint = mix("fffeff", "bba2d9", np.clip(shade, 0, 0.92))
     model.surface("Water sleeve", grid, tint, Finish.SILK)
     brocade(model, grid, 145)
     for j in [0, -1]:

@@ -56,27 +56,37 @@ def shade_vertices(mesh, ambient):
     lit = 0.45 * soft + 0.55 * key
     shade = 1 - 0.48 * up - 0.52 * lit
     deep = 1 - smooth(-0.3, 0.05, facing)
-    shadow = np.clip(0.16 * shade + 0.105 * deep + 0.55 * occlusion, 0, 0.84)
-    white = mix(c, "6f609e", shadow)
-    white += np.maximum(0, lit - 0.60)[:, None] * 0.09
-    for f in [Finish.HAIR, Finish.HORN, Finish.SILK]:
-        selected = style == f
-        c[selected] = white[selected]
+    # A warm softbox gives the white silk broad, clean lights. Leave the painted
+    # creases visible in both light and shade, with cooler colour at the seams.
     silk = style == Finish.SILK
-    c[silk] = mix(c[silk], mesh[silk, 6:9], 0.34)
+    horn = style == Finish.HORN
+    bounce = smooth(-0.28, 0.88, n @ unit(np.array([0.50, 0.51, -0.77])))
+    studio = np.maximum(lit, 0.54 * bounce)
+    penumbra = smooth(0.52, 0.27, studio)
+    contact = smooth(0.05, 0.64, occlusion)
+    shadow = 0.050 * shade + 0.12 * penumbra + 0.08 * deep + 0.32 * occlusion + 0.09 * contact
+    white = mix(c, "8368ac", np.minimum(0.83, shadow))
+    white += (0.013 * smooth(0.49, 0.78, studio) * (1 - contact))[:, None]
+    c[horn] = white[horn]
+    c[silk] = mix(white[silk], c[silk], 0.30)
     hair = style == Finish.HAIR
-    hair_shade = 0.116 * shade + 0.113 * deep + 0.49 * occlusion
-    shimmer = smooth(0.33, 0.85, lit) * smooth(0.55, 0.02, occlusion)
-    c[hair] = mix(mesh[:, 6:9], "8172af", hair_shade)[hair] + shimmer[hair, None] * 0.023
+    # Fill the far side of the waves without flattening the shadow below each turn.
+    light = np.maximum(lit, 0.81 * bounce)
+    hair_shade = 0.048 * (1 - up) + 0.057 * (1 - light)
+    hair_shade += 0.072 * smooth(0.42, 0.19, light) + 0.32 * occlusion
+    shimmer = 0.022 * smooth(0.47, 0.87, light) * smooth(0.47, 0.04, occlusion)
+    c[hair] = mix(c[hair], "8b73b0", hair_shade[hair]) + shimmer[hair, None]
+    # Warm contact under the fringe, sleeves and collar.
     skin = style == Finish.SKIN
-    skin_shadow = 0.08 * shade + 0.10 * deep + 0.36 * occlusion
-    c[skin] = mix(c, "bb6575", skin_shadow)[skin]
+    cast = smooth(0.18, 0.02, key) * smooth(0.06, 0.51, facing)
+    skin_shadow = 0.072 * shade + 0.068 * deep + 0.29 * occlusion + 0.034 * cast
+    c[skin] = mix(c[skin], "bc6f82", skin_shadow[skin])
     metal = (style == Finish.SILVER) | (style == Finish.CRYSTAL) | (style == Finish.ENAMEL)
     gleam = np.clip(0.25 + facing * 0.58 + 0.16 * up - 0.38 * occlusion, 0, 1)
     reflective = mix(c * 0.56, c * 1.2, gleam)
     band = smooth(-0.4, -0.16, zenith) * (1 - smooth(-0.16, 0.06, zenith))
-    reflective += 0.35 * band[:, None]
-    reflective += 0.24 * smooth(0.34, 0.48, zenith)[:, None] * (1 - smooth(0.48, 0.6, zenith))[:, None]
+    reflective += 0.25 * band[:, None]
+    reflective += 0.19 * smooth(0.34, 0.48, zenith)[:, None] * (1 - smooth(0.48, 0.6, zenith))[:, None]
     c[metal] = reflective[metal]
     return np.clip(c, 0, 1)
 
