@@ -3,7 +3,7 @@
 import bpy
 import look
 import numpy as np
-from movement import between, bump, curve
+from exposures import FACE
 from performance import TIMES
 from rigging import keys, skin
 from studio import BASIS, metric
@@ -15,65 +15,13 @@ from mesh import bell, mix, rgb, smooth, xyz
 
 
 def signals(side):
-    poses = []
-    for t in TIMES:
-        p = t + 0.004 * side
-        blink = max(
-            between(p, *window)
-            for window in [
-                (0.786, 0.87, 0.915, 1.061),
-                (1.98, 2.067, 2.096, 2.23),
-                (3.50, 3.645, 3.848, 4.108),
-                (6.312, 6.402, 6.431, 6.59),
-                (8.04, 8.176, 8.292, 8.49),
-                (9.244, 9.411, 10.05, 10.28),
-            ]
-        )
-        smile = between(t, 1.497, 2.51, 3.89, 4.51) + between(t, 8.68, 9.41, 10, 11)
-        soft = 0.13 * between(t, 0.0, 0.12, 0.63, 0.83) + 0.065 * smile + 0.093 * bump(t, 6.98, 0.28)
-        blink = blink + (1 - blink) * soft
-        lift = (
-            (0.8 + 0.14 * side) * bump(t, 1.15, 0.271)
-            + 0.49 * bump(t, 2.5, 0.37)
-            + (0.9 + 0.1 * side) * bump(t, 4.62, 0.47)
-        )
-        lift += 0.35 * bump(t, 5.98, 0.33) + 0.84 * bump(t, 8.68, 0.32)
-        # Positive horizontal values move both pupils towards the raised hand.
-        u, v = curve(
-            t,
-            (0, -0.35, 0.6),
-            (0.42, -0.41, 0.62),
-            (0.65, 0.67, -0.47),
-            (0.84, 0.68, -0.32),
-            (1.11, 0.37, -0.15),
-            (1.39, 0.02, -0.01),
-            (1.64, -0.04, 0.045),
-            (1.96, -0.09, -0.06),
-            (2.53, -0.18, 0.05),
-            (3.07, -0.12, -0.065),
-            (3.51, -0.077, 0.044),
-            (4.02, 0.05, 0.0),
-            (4.19, 0.19, -0.12),
-            (4.39, 0.975, -0.975),
-            (4.81, 0.71, -0.88),
-            (5.34, 0.88, -0.39),
-            (5.71, 0.71, 0.18),
-            (6.19, 0.65, 0.96),
-            (6.5, 0.61, 0.78),
-            (7.32, 0.68, 0.79),
-            (7.81, 0.64, 0.92),
-            (8.19, 0.42, 0.52),
-            (8.52, 0.57, -0.42),
-            (8.79, 0.52, -0.93),
-            (8.95, 0.34, -0.51),
-            (9.14, -0.18, 0.16),
-            (9.8, 0, -0.1),
-        )
-        free = smooth(0.42, 0.06, blink)
-        poses.append(
-            (blink, smile, free * u * (1 + 0.43 * between(t, 4.26, 4.71, 7.258, 8.63)), free * v, lift)
-        )
-    blink, smile, u, v, lift = np.array(poses).T
+    blink = FACE["lidL" if side > 0 else "lidR"] / 100
+    lift = FACE["browL" if side > 0 else "browR"] / 100
+    smile = FACE["cheek"] / 100
+    # Fade gaze displacement while the lens is tucked under the upper lid.
+    free = smooth(0.42, 0.06, blink)
+    u = free * FACE["gazeX"] / 100
+    v = free * FACE["gazeY"] / 100
     return {
         "Blink": blink,
         "Smile": smile,
@@ -87,17 +35,11 @@ def signals(side):
 
 
 def lips():
-    poses = []
-    for t in TIMES:
-        parted = 0.85 * between(t, 0.614, 1.003, 1.27, 1.765) + 0.99 * between(t, 4.12, 4.65, 5.13, 6.4)
-        smile = 0.93 * between(t, 1.314, 1.922, 4.012, 4.424) + 0.68 * between(t, 5.98, 6.74, 7.24, 7.71)
-        smile += between(t, 8.493, 9.344, 10.31, 10.7)
-        laugh = 0.94 * between(t, 2.21, 2.67, 3.31, 3.942) + 0.71 * between(t, 8.95, 9.42, 9.57, 9.986)
-        intake = 0.96 * between(t, 7.046, 7.505, 7.674, 8.053)
-        blow = 0.995 * between(t, 7.636, 8.031, 8.335, 8.717)
-        weights = np.array([parted, smile * (1 - laugh), laugh, intake, blow])
-        poses.append(weights / max(1.0, weights.sum()))
-    return dict(zip(("Part", "Smile", "Laugh", "Breathe", "Purse"), np.array(poses).T))
+    keys = ("Part", "Smile", "Laugh", "Breathe", "Purse")
+    values = {key: FACE[key.lower()] / 100 for key in keys}
+    if (sum(values.values()) > 1.00001).any():
+        raise ValueError("Mouth blend exceeds the range of the lip shapes")
+    return values
 
 
 def morph(obj, shapes, values, label):

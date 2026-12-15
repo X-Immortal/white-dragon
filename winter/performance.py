@@ -4,15 +4,14 @@ from math import sin
 
 import numpy as np
 from binding import HAND, LEFT, SIDES, UP, Joint
+from exposures import CHEST, HEAD
 from movement import (
     FPS,
     LENGTH,
     between,
     bump,
     catch,
-    chest,
     curls,
-    head,
     rot,
     solve_arm,
     swing,
@@ -55,10 +54,9 @@ def pendulum(anchors, length, friction):
         yield direction
 
 
-def core(t):
-    body = chest(t)
-    angles = head(t)
-    rotations = {"Root": LEFT, "Chest": body, "Head": rot(*angles)}
+def core(i):
+    t = TIMES[i]
+    rotations = {"Root": LEFT, "Chest": rot(*CHEST[i]), "Head": rot(*HEAD[i])}
     for side, mirror in SIDES:
         sign = mirror[0, 0]
         right = side == "R"
@@ -76,8 +74,8 @@ def core(t):
         add("Radius", f.T @ r)
         add("Wrist", r.T @ hand)
         for digit, local in curls(time):
-            for i, angles in enumerate(local):
-                add(f"{digit}.{i + 1}", HAND @ rot(*angles) @ HAND.T)
+            for n, angles in enumerate(local, 1):
+                add(f"{digit}.{n}", HAND @ rot(*angles) @ HAND.T)
         p = t + sign * 0.073
         ear = 6.4 * bump(p, 1.23, 0.137) + 4.37 * bump(p, 4.61, 0.21) + 4.8 * bump(p, 8.61, 0.194)
         add("Ear", rot(0, 2.2 * sin(p * 2.11), ear + 1.24 * sin(3.3 * p)))
@@ -98,7 +96,7 @@ def core(t):
 
 
 def secondary(frames, joints):
-    nod = np.array([head(t) for t in TIMES])
+    nod = HEAD
     lag = np.array(list(damped(nod, 13.3, 0.57))) - nod
     drag = np.array(list(damped(nod, 8.42, 0.67))) - nod
     for i, t in enumerate(TIMES):
@@ -173,7 +171,7 @@ def secondary(frames, joints):
 
 
 def performance(joints: dict[str, Joint]):
-    frames = [core(t) for t in TIMES]
+    frames = [core(i) for i in range(len(TIMES))]
     secondary(frames, joints)
     return frames
 
