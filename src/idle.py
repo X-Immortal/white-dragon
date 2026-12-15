@@ -7,8 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from export import UNIT, accessor, write_glb
-from expression import face_shapes, lid_curves
+from export import UNIT, accessor, linear, write_glb
+from expression import face_shapes, lid_color, lid_curves
 from mesh import GROUND
 from rig import TIMES, expressions, skeleton, skin
 
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def animate(source: Path, destination: Path) -> None:
     # The static exporter writes one untransformed primitive per node, with
-    # tightly packed float positions. Keep those original buffers byte for byte.
+    # tightly packed float positions and normalized linear vertex colors.
     with source.open("rb") as f:
         f.seek(12)
         length, tag = struct.unpack("<I4s", f.read(8))
@@ -38,6 +38,13 @@ def animate(source: Path, destination: Path) -> None:
     clip = {"name": "Idle", "samplers": [], "channels": []}
     scene["animations"] = [clip]
     clock = add(TIMES, position=True, data=True)
+
+    def paint_lids(index: int, vertices: np.ndarray) -> None:
+        color = scene["accessors"][index]
+        offset = scene["bufferViews"][color["bufferView"]]["byteOffset"]
+        rgba = np.frombuffer(body, dtype="<u2", count=4 * len(vertices), offset=offset).reshape(-1, 4)
+        mask, paint = lid_color(vertices)
+        rgba[:, :3] = np.rint(rgba[:, :3] + mask[:, None] * (linear(paint) * 65535 - rgba[:, :3]))
 
     def channel(index, path, values):
         values = np.asarray(values, dtype="<f4").copy()
@@ -80,7 +87,7 @@ def animate(source: Path, destination: Path) -> None:
         }
     ]
     curves = expressions()
-    curves.update(lid_curves(curves["Blink"]))
+    curves.update(lid_curves(curves["Blink"], curves["Smile"]))
     for i, mesh in enumerate(scene["meshes"]):
         primitive = mesh["primitives"][0]
         attrs = primitive["attributes"]
@@ -93,6 +100,8 @@ def animate(source: Path, destination: Path) -> None:
         )
         v /= UNIT
         v[:, 1] = GROUND - v[:, 1]
+        if mesh["name"] == "Head":
+            paint_lids(attrs["COLOR_0"], v)
         node = {"name": mesh["name"], "mesh": i}
         binding = skin(groups[i], v, joints)
         if binding is not None:

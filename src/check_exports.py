@@ -4,6 +4,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,6 +43,35 @@ def measure(quad):
             colors,
         )
     return result
+
+
+def check_eyelids(painted):
+    """Test visible eye geometry on the imported mesh, including intermediate poses."""
+
+    def clearance(obj, head, skin):
+        transform = head.matrix_world.inverted() @ obj.matrix_world
+        for vertex in obj.data.vertices:
+            point = transform @ vertex.co
+            hit, normal, _, _ = skin.find_nearest(point)
+            yield (point - hit).dot(normal)
+
+    scene = bpy.context.scene
+    for frame in (0, 49, 53, 57, 178, 186, 197, 355):
+        scene.frame_set(frame)
+        graph = bpy.context.evaluated_depsgraph_get()
+        head = painted["Head"].evaluated_get(graph)
+        skin = BVHTree.FromObject(head, graph)
+        for side in "LR":
+            lash = painted[f"Upper lash · {side}"].evaluated_get(graph)
+            eye = painted[f"Iris and sclera · {side}"].evaluated_get(graph)
+            assert min(clearance(lash, head, skin)) > 0, (frame, side, "lash inside skin")
+            iris = list(clearance(eye, head, skin))
+            if frame == 0:
+                assert min(iris) > 0, (frame, side, "open eye")
+            elif frame in (53, 186, 355):
+                assert max(iris) < 0, (frame, side, "exposed eye")
+            else:
+                assert min(iris) < 0 < max(iris), (frame, side, "partial blink")
 
 
 def check_animation(expected):
@@ -89,7 +119,8 @@ def check_animation(expected):
             np.testing.assert_allclose(spread[name], rest, atol=1e-6, err_msg=name)
         else:
             assert np.linalg.norm(spread[name] - rest, axis=1).max() > 0.01, name
-    print("Idle: animated meshes, facial expressions, foot contact and loop closure verified")
+    check_eyelids(painted)
+    print("Idle: mesh motion, facial expressions, eyelid coverage, foot contact and loop closure verified")
 
 
 def main():
