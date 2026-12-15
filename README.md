@@ -4,6 +4,14 @@
 
 ![白龙娘正面、侧面和背面](renders/three-views.png)
 
+## 动画短片《初雪》
+
+白龙娘在糖葫芦摊前认出你，抬手打了个招呼。一朵雪花悬在她的掌心上方。她凑近，轻轻把它吹向你。
+
+[播放短片](renders/first-snow.mp4)（10 秒，1080p，60 fps） · [查看剧照](renders/first-snow.png) · [下载 Blender 工程](WhiteDragon-Snow.blend)
+
+短片由 Blender Cycles 渲染。MP4 内含立体声配乐、衣袖摩擦声、手链轻响和呼气声，无对白，单独发送即可观看。
+
 ## 动画短片《第一束光》
 
 白龙娘从终端里探出头，借来一个光标，在夜空里画出一头鲸。[播放短片](renders/first-light.mp4)（68 秒，1080p，60 fps）。视频内含普通话合成配音、立体声配乐和中文字幕，单独发送 MP4 即可观看。剪辑时可另取 [SRT 字幕](renders/subtitles/first-light.srt)。
@@ -23,7 +31,11 @@
 
 ## 编辑模型
 
-要编辑动画，在 Blender 中导入 [WhiteDragon-Idle.glb](WhiteDragon-Idle.glb)。其中的 `Idle` 动作使用 30 根骨骼控制上身、头发、耳饰、双翼和龙尾，用形态键控制视线、眨眼和微笑。若要按原采样率循环预览，导入前把场景帧率调至 60 fps，导入后将播放范围设为第 0 至 479 帧。第 480 帧与第 0 帧姿势相同。
+用 Blender 打开 [WhiteDragon-Snow.blend](WhiteDragon-Snow.blend) 可编辑《初雪》。按空格在相机视角预览动作，按 `F12` 查看当前帧的光照、材质和景深。时间轴上第 1、109、357、415、533 帧分别对应抬眼、挥手、掌心特写、吹雪和笑脸五个镜头的起点。
+
+工程用 70 根骨骼控制动作，用形态键控制表情。立体声混音已内嵌。要调整声音的起止时间，选中扬声器对象 `First snow`，在非线性动画编辑器中移动音频片段。
+
+要编辑待机动画，在 Blender 中导入 [WhiteDragon-Idle.glb](WhiteDragon-Idle.glb)。其中的 `Idle` 动作使用 30 根骨骼控制上身、头发、耳饰、双翼和龙尾，用形态键控制视线、眨眼和微笑。若要按原采样率循环预览，导入前把场景帧率调至 60 fps，导入后将播放范围设为第 0 至 479 帧。第 480 帧与第 0 帧姿势相同。
 
 要编辑静态模型，在 Blender 中打开 [WhiteDragon.blend](WhiteDragon.blend)。工程按部位组织四边面网格，`Hair`、`Costume` 和 `Jewellery` 集合分别存放头发、服装和首饰，`Dragon` 集合存放龙翼和龙尾。
 
@@ -58,6 +70,23 @@ node src/movies.cjs
 ```
 
 若 Chrome 和 Node.js 位于 Windows，FFmpeg 位于 WSL，将第二条命令换成 `node src/movies.cjs --wsl`。
+
+### 重新渲染《初雪》
+
+以下命令在项目根目录运行，使用 Blender 5.2.5 LTS 和 WSL 中的 FFmpeg。第一条 Blender 命令从 `WhiteDragon.blend` 生成 [动画工程](WhiteDragon-Snow.blend)，并将混音写入 `work/first-snow/first-snow.wav`。如果已经在 Blender 里修改过动画，跳过这一步，单独运行 `python winter/soundtrack.py` 即可重建原始混音。
+
+```powershell
+$blender = '..\tools\blender-5.2.5-windows-x64\blender.exe'
+& $blender --factory-startup -b --python-exit-code 1 -P winter/make.py
+& $blender --factory-startup -b WhiteDragon-Snow.blend --python-exit-code 1 -P winter/cycles_render.py
+wsl.exe --exec ffmpeg -y -xerror -framerate 60 -start_number 1 -i work/first-snow/frames/f%04d.png `
+  -i work/first-snow/first-snow.wav -t 10 `
+  -vf "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=color_trc=bt709" `
+  -c:v libx264 -preset slow -crf 15 -g 120 -colorspace bt709 -color_primaries bt709 -color_trc bt709 `
+  -c:a aac -b:a 256k -movflags +faststart renders/first-snow.mp4
+```
+
+渲染脚本优先使用支持 OptiX 的显卡，未检测到时使用 CPU。FFmpeg 安装在 Windows 的 PATH 中时，去掉 `wsl.exe --exec`。渲染结果保存在 `work/first-snow/frames/`，剧照取自第 190 帧。
 
 ### 重新渲染《第一束光》
 
