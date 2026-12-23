@@ -308,6 +308,9 @@ class Sleeve:
         x = tx * (1 - blend) + x * blend
         y = (ty - d) * (1 - blend) + y * blend
         z = tz * (1 - blend) + z * blend
+        if not left:
+            # The inside edge falls around the raised knot on the sash.
+            x += (14 + 11 * smooth(0, 0.45, q)) * smooth(10, 68, d) * smooth(221, 124, d)
         # Pressure at the turned-back opening creates diagonal folds. Let
         # them fall out gradually before the silk flares past the waist.
         roll = d + (x * 0.41 if left else -x * 0.62) + 13 * sin(3 * a - 0.8) + 2 * sin(a * 7)

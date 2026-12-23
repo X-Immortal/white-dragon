@@ -27,6 +27,7 @@ from mesh import smooth
 
 def lens(scene):
     studio.configure(scene, 16)
+    scene.render.use_persistent_data = False
     scene.name = "Observatory"
     studio.daylight()
     cam = studio.camera(scene)
@@ -81,6 +82,7 @@ def body():
     portrait.coil()
     hands.prepare()
     joints = binding.bones()
+    joints["Tail.5"].tip = np.array(portrait.COIL[-1][:3]) * [1, -1, 1] + [0, 600, 0]
     add_controls(joints)
     portrait.wing_pivots(joints)
     face = acting.Face(scene)

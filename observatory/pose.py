@@ -44,7 +44,7 @@ def rest_hand(f, t):
     shoulder = f["Clavicle.R"] = rot(z=10) @ f["Clavicle.R"]
     upper = shoulder @ f["Arm.R"]
     forearm = upper @ f["Forearm.R"]
-    target = [-90 + 3 * np.sin(t * 2.4), -211, -10 + 3 * np.sin(t * 1.7)]
+    target = [-102 + 3 * np.sin(t * 2.4), -211, 3 + 3 * np.sin(t * 1.7)]
     upper = swing(upper @ [-201, -488, -56], target) @ upper
     hinge = swing(forearm @ [-270, -478, -7], [95, -64 + 3 * np.sin(2 * t), 182])
     forearm = hinge @ forearm
@@ -75,10 +75,10 @@ def lift(f):
     amount = smooth(-50, -315, v[1])
     inward = smooth(386, 178, u[0]) * smooth(170, 360, v[1])
     tucked = smooth(234, 56, u[0])
-    adjust = swing(u, u + inward * np.array([-52, -17, 0]) + tucked * np.array([61, 0, 100]))
+    adjust = swing(u, u + inward * np.array([-52, -17, 0]) + tucked * np.array([202, 0, 99]))
     upper = adjust @ upper
     u = adjust @ u
-    v1 = v + inward * np.array([-54, 2, 33])
+    v1 = v + inward * np.array([-54, 2, 33]) - tucked * np.array([110, 0, 0])
     forearm = swing(v, v1) @ forearm
     v = v1
     upper = swing(u, u + amount * (np.array([281, -417, 141]) - u)) @ upper
