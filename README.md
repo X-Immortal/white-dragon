@@ -4,6 +4,12 @@
 
 ![白龙娘正面、侧面和背面](renders/three-views.png)
 
+## 观星台造型
+
+用 Blender 打开 [WhiteDragon-Observatory.blend](WhiteDragon-Observatory.blend)。第 201 帧是挥手，第 329 帧是托手。按 `F12` 渲染时，合成器会水平翻转画面，让角色朝向左侧的对话区。
+
+观星台沿用《初雪》的表情和手势。骨架的 `Sleeves` 集合中，`Cuff` 跟随前臂，`Sleeve` 控制肘下的垂布，`Train` 控制长袖下摆。后缀 `.L` 对应托起的左手，`.R` 对应腰前的右手。袖内遮住的肘部省去了皮肤网格，改成短袖时可从 [原版模型](WhiteDragon.blend) 取回。
+
 ## 动画短片《初雪》
 
 白龙娘在糖葫芦摊前认出你，抬手打了个招呼。一朵雪花悬在她的掌心上方。她凑近，轻轻把它吹向你。
@@ -80,6 +86,14 @@ node src/movies.cjs
 ```
 
 若 Chrome 和 Node.js 位于 Windows，FFmpeg 位于 WSL，将第二条命令换成 `node src/movies.cjs --wsl`。
+
+### 重新生成观星台造型
+
+从 `WhiteDragon.blend` 重建观星台工程时，可在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶，在[姿态脚本](observatory/pose.py)中调整双手和下摆动作。
+
+```powershell
+& $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P observatory/make.py
+```
 
 ### 重新渲染《初雪》
 
