@@ -41,7 +41,8 @@ class Sleeve:
         mesh.from_pydata(p.tolist(), [], faces.tolist(), shade_flat=False)
         mesh.update()
         shade = np.broadcast_to(shade, (rows, cols)).ravel()
-        color = linear(mix("fffdff", "9172b4", np.clip(shade, 0, 1)))
+        dye = "5d467e" if name == "Selvage" else "9980be"
+        color = linear(mix("fffdff", dye, np.clip(shade, 0, 1)))
         for key in ("Portrait", "Pigment"):
             look.attr(mesh, key, color)
         mesh.materials.append(bpy.data.materials["Frost · Silk"])
@@ -96,20 +97,43 @@ class Sleeve:
         front = unit(np.cross(axis, [1, 0, 0]))
         outside = np.cross(front, axis)
         r = sin(a)[..., None] * outside + cos(a)[..., None] * front
-        h = -39 + t * 145
+        left = self.side == "L"
+        h = -39 + t * (141 if left else 145)
         level = h + (18 * sin(a + 0.24) + 5 * cos(2 * a - 2.7 * t)) * smooth(0.02, 0.53, t)
-        fold = level + 7 * cos(3 * a + 0.016 * h) + 17 * cos(a + 3 * t - 0.25)
+        fold = h + 8 * cos(3 * a + 0.014 * h) + (22 if left else 16) * sin(a + 1.55 * t - 1.2) - 8 * cos(a)
+        if not left:
+            fold += 14 * cos(a - 1.25) + 9 * cos(2 * a + 2.1 * t) + 0.28 * h * sin(a)
         w = profile(
-            [(-42, 3), (-39, 20), (-25, 35), (-2, 44), (15, 42), (46, 42), (76, 38), (89, 35), (107, 38)], h
+            [(-42, 3), (-39, 14), (-25, 29), (-2, 44), (15, 42), (46, 42), (76, 38), (89, 35), (107, 38)], h
         )[..., 0]
         w = w + 1.8 * cos(5 * a + 2 * t) + 0.8 * sin(9 * a - t)
         shade = 0.095 + 0.086 * cos(5 * a + 2 * t)
-        for i, (centre, height, size) in enumerate([(5, 6, 11), (26, 9, 8), (52, 12, 10), (83, 8, 8)]):
+        for i, (centre, height, size) in enumerate([(0, 5, 10), (27, 4.2, 8), (61, 6.9, 9), (93, 5.1, 11)]):
             dist = fold - centre + 4 * sin(a * i + 1) + 9 * cos(a - i * 0.5)
-            w += height * bell(dist, 0, size) - 1.2 * bell(dist, -8, 4) + 3 * sin(a + i) * bell(dist, 0, 13)
-            shade += 0.33 * bell(dist, -8, 6) - 0.18 * bell(dist, 0, 7)
+            crease = 0.56 + 0.44 * cos(a * 2 + 1.7 * i)
+            w += (
+                (height * crease + 1.2) * bell(dist, 0, size)
+                - 1.6 * bell(dist, -7, 4)
+                + 2.3 * sin(a + i) * bell(dist, 0, 13)
+            )
+            shade += (0.27 + 0.23 * crease) * bell(dist, -8, 4.6) - 0.18 * bell(dist, 0, 7)
         cutoff = smooth(0.77, 1, t)
-        w += 7 * cutoff + 3 * t
+        w += 4 * cutoff + 1.7 * t
+        if left:
+            level -= (13 * sin(a - 0.18) - 10 * bell(cos(a), -1, 0.49)) * smooth(0.16, 0.96, t)
+            w -= 4 * smooth(0.18, 0.86, t)
+            hanging = smooth(0.23, 0.98, t) * smooth(0.0, -0.61, cos(a + 0.42))
+            ridge = 3 * a - 1.24 * t - 0.51
+            w += (10 + 5 * cos(ridge) + 3 * sin(7 * a - t)) * hanging
+            level += (-5 + 5 * cos(ridge)) * hanging
+            shade += hanging * (0.22 * sin(ridge) + 0.12 * cos(7 * a - t))
+        else:
+            w += cos(a * 4 + 2.4 * t) - 0.7 * sin(7 * a - 4 * t)
+            w += 6 * bell(h, 76, 32) * smooth(-0.9, 0.5, sin(a - 0.7))
+            level += 5 * sin(2 * a + 1.5) * smooth(0.3, 1, t)
+            # Pull the outer rim along the resting wrist.
+            level += (7 + 12 * cos(a - 0.86)) * smooth(0.28, 1, t)
+            w += 7 * smooth(0.72, 1, t) * sin(a + 0.3)
         shade += 0.25 * bell(t, 0.946, 0.013)
         shade += 0.45 * smooth(0.982, 1, t)
         pos = r * w[..., None] + axis * level[..., None]
@@ -121,19 +145,19 @@ class Sleeve:
         angle = np.arange(8) * 2 * pi / 8
         for col in (0, -1):
             # The binding starts beyond the turned-back cuff.
-            start = 17 if self.side == "L" else 24
+            start = 11 if self.side == "L" else 18
             path = grid[start:, col]
             tangent = unit(np.gradient(path, axis=0))
             thread = unit(np.cross(tangent, [1, 0, 0]))
             across = np.cross(tangent, thread)
             ring = thread[:, None, :] * cos(angle)[:, None] + across[:, None, :] * sin(angle)[:, None]
-            lip = path[:, None, :] + ring * 0.63
+            lip = path[:, None, :] + ring * 0.78
             a = anchor[start:, col, None]
             b = lower[start:, col, None]
             self.sew(
                 "Selvage",
                 lip,
-                0.87 + 0.12 * cos(angle),
+                0.87 + 0.1 * cos(angle),
                 {"Sleeve": 1 - a - b, "Cuff": a, "Train": b},
                 tube=True,
                 reverse=True,
@@ -154,7 +178,7 @@ class Sleeve:
         # follow the silk. A fixed number of quads would stretch at each fold.
         from mathutils.bvhtree import BVHTree
 
-        row = 103 if self.side == "L" else 115
+        row = 99 if self.side == "L" else 111
         patch = points[row - 9 : row + 10, :16]
         ids = np.arange(patch.size // 3).reshape(patch.shape[:2])
         faces = np.stack([ids[:-1, :-1], ids[1:, :-1], ids[1:, 1:], ids[:-1, 1:]], -1).reshape(-1, 4)
@@ -178,10 +202,10 @@ class Sleeve:
                     raise ValueError(f"The embroidery leaves the {self.side} panel")
                 silk.append(hit)
             part.vertices = np.array(silk) + (z * 0.43 + 6.5)[:, None] * normal
-            part.colors = mix(part.colors, "ddd0ef", 0.14)
+            part.colors = mix(part.colors, "f5efff", 0.34)
         for part in model.parts:
             obj = surface(part)
-            obj.data.materials.append(bpy.data.materials["Frost · Thread"])
+            obj.data.materials.append(bpy.data.materials["Frost · Silk"])
             rigging.skin(obj, self.actor, {"Train." + self.side: 1})
 
     def train(self):
@@ -189,23 +213,23 @@ class Sleeve:
         # Each selvage is drawn independently. The low points are staggered,
         # with a larger sweep near the knee than at the crook of the elbow.
         raised = [
-            (0, -21, 52, 16, 18, 47, 7),
-            (41, -29, 59, -7, 39, 56, 7),
-            (72, -32, 68, 43, 16, 57, 14),
-            (116, -27, 72, 4, 58, 40, 24),
-            (182, -16, 105, 82, 40, 38, 3),
-            (192, -16, 105, 88, 34, 42, 1),
-            (227, -9, 96, 26, 76, 49, 4),
-            (242, -10, 92, 23, 74, 31, 3),
-            (318, 5, 128, 100, 37, 26, 7),
-            (327, 6, 129, 106, 39, 30, 9),
-            (367, 6, 118, 36, 91, 39, 6),
-            (381, 4, 120, 30, 98, 48, 7),
-            (515, 10, 156, 132, 54, 35, -1),
-            (533, 9, 161, 141, 49, 48, -6),
-            (618, 2, 122, 39, 95, 34, 0),
-            (647, 5, 124, 33, 102, 29, 5),
-            (728, 8, 155, 122, 43, 40, 7),
+            (0, -22, 52, 16, 18, 52, 7),
+            (41, -40, 61, -10, 41, 47, 9),
+            (78, -41, 79, 52, -8, 42, 11),
+            (122, -41, 80, 8, 61, 29, 12),
+            (181, -12, 105, 86, 23, 52, -4),
+            (201, -13, 105, 68, 51, 68, -8),
+            (228, -7, 91, 25, 84, 65, 3),
+            (242, -7, 92, 25, 89, 48, 11),
+            (297, 4, 126, 107, 24, 14, 12),
+            (312, 7, 119, 94, 52, 47, 5),
+            (369, 6, 115, 20, 91, 65, 6),
+            (390, 5, 115, 26, 98, 64, 7),
+            (471, 7, 156, 135, 54, 35, -1),
+            (501, 6, 152, 139, 49, 48, -6),
+            (584, 4, 122, 35, 95, 34, 0),
+            (602, 5, 124, 25, 102, 29, 5),
+            (689, 8, 155, 121, 43, 40, 7),
             (809, 4, 156, 45, 127, 32, 9),
             (929, 3, 149, 75, 115, 53, 21),
         ]
@@ -218,14 +242,14 @@ class Sleeve:
             (225, -20, 74, -14, 39, 36, 2),
             (276, -4, 86, 57, 19, 49, 8),
             (293, -2, 85, 66, 15, 32, 6),
-            (344, 0, 112, 16, 74, 33, 8),
-            (360, 1, 112, 13, 80, 27, 4),
-            (466, 4, 106, 73, 28, 44, 1),
-            (482, 0, 107, 80, 27, 51, -1),
-            (577, -3, 100, 6, 87, 34, -4),
-            (608, 0, 102, 10, 82, 29, 0),
-            (708, 2, 153, 110, 51, 43, 3),
-            (725, 2, 155, 113, 46, 50, 9),
+            (344, 0, 112, 14, 74, 33, 8),
+            (364, -3, 118, 11, 80, 27, 4),
+            (436, 0, 113, 80, 28, 44, 1),
+            (448, 0, 117, 82, 27, 51, -1),
+            (537, -3, 108, 3, 87, 34, -4),
+            (570, 0, 102, 7, 82, 29, 0),
+            (672, 2, 142, 112, 51, 43, 3),
+            (692, 2, 143, 102, 46, 50, 9),
             (826, 8, 132, 37, 102, 45, 10),
             (878, 6, 137, 52, 99, 33, 15),
         ]
@@ -235,49 +259,63 @@ class Sleeve:
             (829 if left else 801) + 81 * sin(2 * pi * u - 0.55) + 23 * sin(6 * pi * u) + 26 * cos(9 * pi * u)
         )
         d = t * (830 if left else 800) + (hem - (830 if left else 800)) * smooth(0.65, 1, t)
-        inner, outer, lip, fold, z1, z2 = np.moveaxis(profile(raised if left else lowered, d), -1, 0)
+        pattern = np.asarray(raised if left else lowered)
+        inner, outer, lip, fold, z1, z2 = np.moveaxis(profile(pattern, d), -1, 0)
+        lip += 0.77 * (np.interp(d, pattern[:, 0], pattern[:, 3]) - lip) * smooth(498, 389, d)
         # Inward sweep of the long edge over the hip.
-        pull = smooth(90, 221, d) * smooth(642, 389, d) * (21 if left else 12)
+        pull = smooth(90, 221, d) * smooth(642, 389, d) * (30 if left else 15)
         inner -= pull
-        lip -= pull * 0.22
+        lip -= pull * 0.46
         mid = 0.5 * (outer + inner)
+        clearance = smooth(51, 120, d) * smooth(821, 717, d)
+        # Expose both faces of the flounce between successive return folds.
+        lip += (-26 if left else 22) * clearance
+        fold += (4 if left else -5) * clearance
         # The sheet turns back on itself twice. Its centre lies behind both edges.
         q = 2 * u - 1
         a = pi * q
         spread = np.abs(q)
         lobe = smooth(0.48, 0.986, spread)
         ramp = np.maximum(2 * spread - 1, 0)
-        rise = 0.5 * (1 - cos(pi * np.minimum(1, 2 * spread)))
+        rise = sin(pi * np.minimum(0.5, spread))
         edge = np.where(q < 0, lip, np.minimum(fold, mid + 0.165 * (outer - inner)))
         turn = mid + (1 if left else -1) * np.sign(q) * 0.5 * (outer - inner) * rise
-        k = 0.16 * lobe + 0.84 * ramp**1.06
+        k = 0.08 * lobe + 0.92 * ramp**1.16
         x = turn * (1 - k) + edge * k
         valley = cos(2.25 * a + 0.7 * sin(d / 78)) + 0.53 * cos(5 * a + d / 90)
         x += sin(a) * (3 * valley + 2 * cos(6 * a - 1.9 * t)) * (1 - ramp) * smooth(0.26, 0.49, spread) + (
-            38 if left else 61
+            30 if left else 51
         ) * smooth(518, 804, d)
         if not left:
             x += 39 * smooth(43, 179, d) * smooth(678, 398, d)
+        sweep = smooth(112, 267, d) * smooth(789, 587, d)
+        if left:
+            x -= (62 + 5 * cos(a)) * sweep
+        else:
+            x -= 16 * sweep
         grain = 5.35 * a + 0.85 * sin(d / 89 + a) + 1.1 * t
         ridge = sin(grain)
         dart = smooth(-0.65, 0.1, ridge) * (1 - smooth(0.1, 0.45, ridge))
         rear = -43 * cos(a) + (4 * valley + 3 * ridge) * smooth(0.46, 0.2, spread)
         flare = smooth(604, 393, d)
         near = (
-            10 * ramp
-            + smooth(0, 0.72, ramp) * (38 + 0.89 * z1)
-            + (3 - 1.4 * flare) * sin(3 * pi * ramp)
-            + 7 * ramp**3 * flare
+            (58 + 0.86 * z1 + 8 * flare) * ramp + (4.5 + 0.1 * z1) * sin(pi * ramp) + 1.9 * sin(2 * pi * ramp)
         )
         far = (31 + 2 * flare + 0.39 * z2) * ramp + (2.6 - 1.6 * flare) * sin(2 * pi * ramp)
         front = np.where(q < 0, near, far)
         z = np.where(spread > 0.5, front, rear)
-        z += (54 if left else 91) * smooth(62, 227, d) + 13 * bell(d, 147, 71)
-        y = -d + 4 * sin(0.023 * d + 1.45 * q) * lobe * smooth(70, 202, d)
-        y -= (19 if left else 12) * smooth(-0.65, -1, q) * smooth(35, 174, d) * smooth(510, 356, d)
+        z += (
+            5.4
+            * (sin(ramp * 4.46 + 0.8 * sin(d / 84)) + 0.29 * sin(ramp * 10.5 + 0.43 * sin(d / 40)))
+            * smooth(0.48, 0.68, spread)
+        )
+        z += (65 if left else 94) * smooth(62, 227, d) + (84 if left else 23) * sweep + 13 * bell(d, 147, 71)
+        y = -d + 6 * sin(0.023 * d + 1.45 * q) * lobe * smooth(70, 202, d)
+        y += (8 if left else -8) * sin(pi * ramp) * smooth(53, 132, d) * smooth(746, 593, d)
+        y -= (9 if left else 7) * smooth(-0.65, -1, q) * smooth(35, 174, d) * smooth(510, 356, d)
         opening = np.array(
             [
-                [-25, -6, 16, 0.84],
+                [-24, -6, 20, 0.81],
                 [-35, -6, 14, 0.65],
                 [-36, -3, 6, 0.41],
                 [-31, -4, -19, 0.1],
@@ -303,7 +341,10 @@ class Sleeve:
         from mesh import spline
 
         tx, ty, tz, pin = np.moveaxis(spline(opening, u), -1, 0)
-        blend = smooth(0, 89 if left else 118, d)
+        blend = smooth(0, 94 if left else 118, d)
+        if left:
+            z += smooth(0.1, -0.52, q) * smooth(125, 31, d) * 11
+            x += 7 * smooth(-0.55, -0.91, q) * smooth(14, 88, d) * smooth(120, 87, d)
         anchor = np.clip(pin, 0, 1) * (1 - blend)
         x = tx * (1 - blend) + x * blend
         y = (ty - d) * (1 - blend) + y * blend
@@ -323,20 +364,34 @@ class Sleeve:
         crease = (
             bell(roll, 34, 6) + bell(roll, 61, 8) + 0.81 * bell(roll, 97, 11) + 0.53 * bell(roll, 139, 14)
         )
-        fold = smooth(5, 68, d) * smooth(0.51, 0.76, spread) * smooth(1.02, 0.89, spread)
-        z += (5.1 * peak - 1.3 * crease) * fold
+        fold = smooth(5, 68, d) * smooth(0.47, 0.67, spread) * smooth(1.02, 0.89, spread)
+        z += (5.1 * peak - 2.7 * crease) * fold
         lower = smooth(220, 490, d)
         offset = xyz(x, y, z) + anchor[..., None] * CUFF_POSITION * MM_PER_UNIT * (
             binding.WRIST - binding.ELBOW
         )
         shade = (
-            0.074 + 0.18 * (1 - spread) + 0.05 * valley - 0.125 * ridge + 0.16 * dart + 0.056 * cos(2 * grain)
+            0.028 + 0.14 * (1 - spread) + 0.04 * valley - 0.088 * ridge + 0.18 * dart + 0.036 * cos(2 * grain)
         )
-        shade += 0.17 * bell(spread, 0.618, 0.065) - 0.11 * bell(spread, 0.78, 0.06)
+        shade += 0.05 * bell(spread, 0.615, 0.04) - 0.07 * bell(spread, 0.79, 0.04)
         shade += fold * (0.20 * crease - 0.13 * peak)
-        shade += 0.20 * smooth(0.6, 0.96, q) + 0.14 * bell(t, 0.07, 0.063)
-        shade += 0.17 * bell(t, 0.978, 0.005) + 0.24 * bell(t, 0.988, 0.002)
-        shade += 0.78 * np.maximum(smooth(0.969, 0.998, spread), smooth(0.995, 1, t))
+        shade += 0.22 * bell(spread, 0.968, 0.006) - 0.1 * bell(spread, 0.94, 0.024)
+        # Recessed silk stays lavender behind a pale, knife-edged fold.
+        shade += 0.17 * smooth(0.32, 0.6, q) + 0.13 * bell(t, 0.07, 0.063)
+        angle = (lip - inner) / (outer - inner)
+        depth = angle if left else 1 - angle
+        under = smooth(0.34, 0.96, q)
+        shade += (0.07 + 0.44 * smooth(0.11, 0.65, depth)) * under * clearance
+        # Small facets fan from each point of suspension into the broad hanging panel.
+        cut = ramp * (0.44 + 0.72 * depth) + 0.07 * sin(0.021 * d) + 0.12 * sin(0.038 * d + ramp)
+        edge_shadow = 0.26 * smooth(0.52, 0.565, cut) * smooth(0.78, 0.584, cut)
+        edge_shadow += 0.32 * smooth(0.16, 0.21, cut) * smooth(0.33, 0.22, cut)
+        edge_shadow += 0.19 * smooth(0.91, 0.95, cut)
+        shade += (edge_shadow - 0.12) * smooth(-0.44, -0.62, q) * smooth(30, 109, d)
+        shade += (0.31 + 0.16 * sin(0.033 * d + 4 * a)) * smooth(0.49, 0.24, spread)
+        shade += 0.11 * smooth(0.13, 0.25, spread) * smooth(0.44, 0.26, spread)
+        shade += 0.24 * bell(t, 0.978, 0.005) + 0.24 * bell(t, 0.988, 0.002)
+        shade += 0.88 * np.maximum(smooth(0.969, 0.998, spread), smooth(0.995, 1, t))
         self.sew(
             "Water sleeve",
             offset,

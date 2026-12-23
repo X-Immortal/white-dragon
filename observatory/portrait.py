@@ -5,11 +5,13 @@ import look
 import numpy as np
 import rigging
 import studio
+from pose import PIN_SHIFT
 
 import hair
 import tail
-from export import linear
+from export import UNIT, linear
 from mesh import Sculpture, smooth
+from wings import ROOT as WING_ROOT
 
 # Drawing coordinates shared by the scale generator and its five bind pivots.
 COIL = [
@@ -35,6 +37,66 @@ COIL = [
 ]
 
 
+def moonlight():
+    # Overcast light in the observatory softens the fringe shadow and the
+    # recessed ground visible between the six interwoven silver ribbons.
+    head = bpy.data.objects["Head"].data
+    # Keep the skin pigment in gamut when exporting it to an 8-bit palette.
+    head.materials[0].node_tree.nodes["Snow light"].outputs[0].default_value = 0.79
+    look.attr(head, "Fringe shade", look.read(head, "Fringe shade") * 0.66)
+    for group in ("Arms", "Hands"):
+        for ob in bpy.data.collections[group].objects:
+            for layer in ("Portrait", "Pigment"):
+                base = look.read(ob.data, layer)
+                tint = np.array([1, 0.86, 0.88])
+                look.attr(ob.data, layer, base + 0.24 * (tint - base))
+    for group in ("Sash", "Pearl knot", "Hem knots"):
+        for ob in bpy.data.collections[group].objects:
+            if not ob.name.startswith(("Knot ground", "Ivory weave")):
+                continue
+            ground = ob.name.startswith("Knot ground")
+            for key in ("Portrait", "Pigment"):
+                color = look.read(ob.data, key)
+                violet = np.array([0.43, 0.32, 0.62]) if ground else np.array([0.80, 0.71, 0.94])
+                look.attr(ob.data, key, color + (violet - color) * (0.69 if ground else 0.12))
+            ob.data.materials[0] = bpy.data.materials["Frost · Silk"]
+    for group in ("Fringe", "Hair", "Parting", "Back hair", "Horns"):
+        for ob in bpy.data.collections[group].objects:
+            if not ob.data.materials[0].name.startswith(("Frost · Hair", "Frost · Horn")):
+                continue
+            for key in ("Portrait", "Pigment"):
+                color = look.read(ob.data, key)
+                look.attr(
+                    ob.data,
+                    key,
+                    color + (np.array([1.0, 0.95, 1.0]) - color) * (0.16 if group == "Horns" else 0.13),
+                )
+
+
+def crown():
+    # The pin follows the same displacement as the two pendant joints.
+    for group in ("Pearl knot", "Tassel"):
+        for ob in bpy.data.collections[group].objects:
+            ob.location = np.asarray(ob.location) + rigging.TO_Z @ PIN_SHIFT * UNIT
+    for ob in bpy.data.collections["Parting"].objects:
+        points = studio.vertices(ob)
+        turn = smooth(260, 105, points[:, 1])
+        points[:, 0] += (-34 + 20 * turn) * turn
+        points[:, 2] += 38 * turn
+        set_points(ob, points)
+    for ob in bpy.data.collections["Horns"].objects:
+        p = studio.vertices(ob)
+        turn = smooth(315, 82, p[:, 1])
+        p[:, 0] += np.sign(p[:, 0]) * (46 * turn**3 - 15 * turn)
+        p[:, 1] += 16 * turn
+        set_points(ob, p)
+
+
+def set_points(ob, points):
+    ob.data.vertices.foreach_set("co", (studio.metric(points) - np.asarray(ob.location)).astype("f").ravel())
+    ob.data.update()
+
+
 def fit_wings(points):
     points = points.astype(float)
     x, y, z = points.T
@@ -42,10 +104,16 @@ def fit_wings(points):
     rise = smooth(145, 789, outer)
     inner = smooth(100, 750, outer)
     x += inner * np.where(
-        x > 0, 54 - 0.26 * np.maximum(outer - 822, 0), 123 + 0.51 * np.maximum(outer - 889, 0)
+        x > 0, 9 - 0.25 * np.maximum(outer - 822, 0), 217 + 0.47 * np.maximum(outer - 889, 0)
     )
-    y -= rise * (320 + 10 * smooth(620, 1322, outer))
+    y -= rise * (216 + 18 * smooth(620, 1322, outer))
     z += 79 * rise
+    # The outstretched palm is silhouetted against the far wing.
+    ax, _, az = WING_ROOT
+    turn = np.deg2rad(13.4 + 2.6 * smooth(856, 1249, outer)) * smooth(ax, 364, x)
+    dx, dz = x - ax, z - az
+    x[:] = ax + dx * np.cos(turn) - dz * np.sin(turn)
+    z[:] = az + dx * np.sin(turn) + dz * np.cos(turn)
     return points
 
 
@@ -100,7 +168,8 @@ def curls(arm):
         (178, 1380, 222, 0.1, 0.1, 28),
     ]
     loose = [
-        (175, 630, 92, 6, 4, 35),
+        (151, 526, 73, 6, 4, 35),
+        (173, 639, 109, 14, 6, 39),
         (174, 748, 177, 16, 6, 26),
         (139, 861, 202, 15, 6, 7),
         (117, 968, 246, 13, 5, 27),
@@ -141,7 +210,117 @@ def curls(arm):
         (524, 1786, -83, 11, 5, 38),
         (432, 1804, -54, 0.1, 0.1, 63),
     ]
+    cheek = [
+        (162, 544, 103, 2, 1, 54),
+        (173, 619, 135, 12, 6, 26),
+        (158, 653, 161, 9, 5, 28),
+        (125, 683, 188, 5, 3, 22),
+        (108, 702, 193, 3, 2, 19),
+        (113, 716, 194, 0.1, 0.1, 15),
+    ]
+    veil = [
+        (155, 488, 93, 6, 4, 37),
+        (186, 611, 78, 32, 13, 53),
+        (208, 714, 104, 28, 13, 68),
+        (223, 792, 139, 33, 16, 59),
+        (171, 905, 182, 28, 13, 35),
+        (189, 987, 223, 18, 11, 34),
+        (250, 1033, 211, 17, 8, 51),
+        (272, 1113, 166, 12, 6, 66),
+        (256, 1164, 178, 6, 4, 48),
+        (245, 1177, 186, 0.1, 0.1, 20),
+    ]
+    ribbon = [
+        (172, 407, -101, 4, 2, 63),
+        (252, 485, -154, 13, 8, 35),
+        (370, 536, -161, 14, 8, 53),
+        (391, 643, -124, 13, 8, 66),
+        (345, 725, -137, 12, 7, 42),
+        (312, 831, -107, 14, 6, 35),
+        (423, 931, -73, 12, 5, 32),
+        (471, 1024, -41, 5, 3, 27),
+        (419, 1082, 22, 0.1, 0.1, 34),
+    ]
+    streamer = [
+        (150, 653, -152, 16, 10, 22),
+        (324, 785, -138, 39, 18, 38),
+        (442, 922, -76, 42, 17, 15),
+        (445, 1074, -75, 42, 20, 26),
+        (406, 1195, -162, 44, 15, 43),
+        (503, 1371, -176, 39, 14, 52),
+        (530, 1515, -161, 32, 14, 45),
+        (494, 1667, -116, 24, 10, 32),
+        (373, 1794, -66, 14, 6, 37),
+        (332, 1779, -39, 0.1, 0.1, 26),
+    ]
+    temple = [
+        (193, 477, 56, 4, 3, 23),
+        (242, 629, 59, 23, 10, 45),
+        (209, 737, 116, 26, 9, 25),
+        (207, 818, 138, 20, 6, 49),
+        (227, 887, 129, 13, 5, 35),
+        (280, 906, 85, 7, 4, 60),
+        (286, 892, 72, 0.1, 0.1, 47),
+    ]
+    windward = [
+        (123, 667, -137, 9, 6, 43),
+        (288, 870, -159, 26, 11, 43),
+        (391, 994, -186, 34, 14, 40),
+        (381, 1192, -147, 44, 15, 25),
+        (402, 1340, -137, 49, 24, 24),
+        (551, 1535, -146, 30, 13, 36),
+        (564, 1748, -154, 20, 8, 27),
+        (480, 1841, -127, 6, 4, 12),
+        (421, 1812, -144, 0.1, 0.1, 22),
+    ]
+    returning = [
+        (126, 663, -119, 9, 7, 28),
+        (265, 842, -110, 28, 14, 38),
+        (387, 1100, -125, 40, 15, 13),
+        (361, 1316, -89, 48, 22, 24),
+        (437, 1441, -142, 36, 12, 21),
+        (504, 1583, -146, 51, 14, 32),
+        (552, 1824, -75, 35, 12, 56),
+        (480, 1955, -46, 18, 7, 48),
+        (401, 1919, -56, 5, 3, 38),
+        (409, 1893, -65, 0.1, 0.1, 22),
+    ]
+    ripple = [
+        (157, 669, -120, 9, 6, 37),
+        (283, 821, -203, 26, 14, 39),
+        (392, 990, -240, 37, 21, 35),
+        (464, 1181, -248, 36, 20, 31),
+        (553, 1384, -267, 42, 21, 29),
+        (712, 1535, -272, 44, 23, 51),
+        (771, 1699, -259, 40, 18, 45),
+        (684, 1804, -271, 34, 18, 41),
+        (682, 1920, -256, 27, 13, 31),
+        (771, 2054, -262, 19, 8, 52),
+        (724, 2172, -276, 13, 5, 57),
+        (590, 2222, -257, 6, 3, 38),
+        (561, 2170, -241, 0.1, 0.1, 23),
+    ]
+    drift = [
+        (265, 886, -206, 6, 3, 44),
+        (417, 1093, -265, 12, 7, 39),
+        (488, 1317, -245, 11, 6, 49),
+        (603, 1466, -200, 14, 6, 51),
+        (808, 1587, -201, 15, 6, 34),
+        (853, 1681, -199, 14, 5, 24),
+        (816, 1772, -228, 9, 4, 52),
+        (702, 1787, -232, 6, 3, 48),
+        (691, 1717, -217, 0.1, 0.1, 22),
+    ]
     for name, locks, sign, thin in (
+        ("Ripple", ripple, 1, False),
+        ("Drift", drift, 1, True),
+        ("Windward curl", windward, 1, False),
+        ("Return curl", returning, -1, False),
+        ("Turned wisp", cheek, -1, True),
+        ("Outer veil", veil, -1, False),
+        ("Temple loop", ribbon, -1, True),
+        ("Sash curl", streamer, -1, False),
+        ("Near temple", temple, 1, True),
         ("Shoulder sweep", swept, -1, False),
         ("Temple wisp", loose, -1, True),
         ("Collar wisp", far, 1, False),

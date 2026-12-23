@@ -88,10 +88,10 @@ def body():
     face = acting.Face(scene)
     look.PALETTES.update(
         {
-            "Hair": ((0.28, 0.26, 0.41), (0.64, 0.60, 0.79), (0.99, 0.956, 1.0), -0.26, 0.34),
+            "Hair": ((0.35, 0.32, 0.53), (0.71, 0.69, 0.87), (0.99, 0.956, 1.0), -0.26, 0.34),
             "Horn": ((0.26, 0.24, 0.37), (0.54, 0.50, 0.65), (0.962, 0.954, 1.0), -0.32, 0.19),
-            "Silk": ((0.32, 0.27, 0.48), (0.62, 0.56, 0.81), (0.984, 0.966, 1.0), -0.23, 0.26),
-            "Skin": ((0.50, 0.29, 0.31), (0.76, 0.56, 0.60), (0.991, 0.921, 0.91), -0.26, 0.19),
+            "Silk": ((0.32, 0.27, 0.48), (0.68, 0.61, 0.84), (0.984, 0.966, 1.0), -0.23, 0.26),
+            "Skin": ((0.58, 0.37, 0.44), (0.85, 0.65, 0.72), (0.991, 0.921, 0.91), -0.26, 0.19),
             "Hand": ((0.49, 0.31, 0.38), (0.77, 0.56, 0.58), (0.994, 0.887, 0.94), -0.21, 0.24),
         }
     )
@@ -110,7 +110,6 @@ def body():
         if group in {
             "Pearl knot",
             "Tassel",
-            "Parting",
             "Tail",
             "Anklets",
             "Skirt",
@@ -131,9 +130,7 @@ def body():
             obj.location.x *= -1
         if group == "Wings":
             points = portrait.fit_wings(studio.vertices(obj))
-            pos = studio.metric(points) - np.array(obj.location)
-            obj.data.vertices.foreach_set("co", pos.astype("f").ravel())
-            obj.data.update()
+            portrait.set_points(obj, points)
         if group == "Bracelets" and obj.location.x < 0:
             pivot = rigging.to_world(binding.FLIP @ binding.WRIST)
             spin = rigging.TO_Z @ TURN @ rigging.TO_Z.T
@@ -198,6 +195,8 @@ def build():
     tail.CURVE[:] = portrait.COIL
     scene, arm, joints = body()
     proportions()
+    portrait.moonlight()
+    portrait.crown()
     frames = [core(i) for i in range(len(TIMES))]
     arrange(frames, joints)
     rigging.animate(arm, frames)

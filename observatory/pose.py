@@ -11,6 +11,7 @@ from mesh import smooth, unit
 CUFF_POSITION = 0.44
 HAND_SIZE = 1.105
 HEAD_SIZE = 1.097
+PIN_SHIFT = np.array([-51, 0, 95])
 FOREARM = unit(FLIP @ (WRIST - ELBOW))
 TURN = 2 * np.outer(FOREARM, FOREARM) - np.eye(3)
 
@@ -28,6 +29,9 @@ def add_controls(joints):
         if name.startswith("Tail.") or name in ("Pendant", "Tassel"):
             j.head = FLIP @ j.head
             j.tip = FLIP @ j.tip
+        if name in ("Pendant", "Tassel"):
+            j.head = j.head + PIN_SHIFT
+            j.tip = j.tip + PIN_SHIFT
     for name in ("Charm.R", "CharmSilk.R"):
         j = joints[name]
         pivot = FLIP @ WRIST
@@ -64,7 +68,7 @@ def rest_hand(f, t):
             f[f"{finger}.{i}.R"] = FLIP @ HAND @ rot(bend, 0, fan) @ HAND.T @ FLIP
 
 
-def lift(f):
+def lift(f, t):
     # On the way to rest, bring the palm forward so the sleeve can descend
     # from the elbow without swinging around the fingers.
     shoulder = f["Clavicle.L"]
@@ -72,7 +76,11 @@ def lift(f):
     forearm = upper @ f["Forearm.L"]
     u = upper @ [201, -488, -56]
     v = forearm @ (WRIST - ELBOW)
-    amount = smooth(-50, -315, v[1])
+    down = smooth(-50, -315, v[1])
+    # After the breath, the elbow leads the descent in front of the sash.
+    # The palm follows, leaving room for the train to settle beside the hip.
+    elbow = max(down, smooth(8.44, 9.065, t))
+    wrist = max(down, smooth(8.79, 9.38, t))
     inward = smooth(386, 178, u[0]) * smooth(170, 360, v[1])
     tucked = smooth(234, 56, u[0])
     adjust = swing(u, u + inward * np.array([-52, -17, 0]) + tucked * np.array([202, 0, 99]))
@@ -81,8 +89,8 @@ def lift(f):
     v1 = v + inward * np.array([-54, 2, 33]) - tucked * np.array([110, 0, 0])
     forearm = swing(v, v1) @ forearm
     v = v1
-    upper = swing(u, u + amount * (np.array([281, -417, 141]) - u)) @ upper
-    forearm = swing(v, v + amount * (np.array([168, -188, 480]) - v)) @ forearm
+    upper = swing(u, u + elbow * (np.array([281, -417, 141]) - u)) @ upper
+    forearm = swing(v, v + wrist * (np.array([168, -188, 480]) - v)) @ forearm
     # A small curl at the fingers leaves the centre of the palm open.
     raise_fingers = smooth(206, 341, v[1]) * smooth(491, 400, v[1])
     for digit, bend in (("Index", 7), ("Middle", 9), ("Ring", 13), ("Little", 17), ("Thumb", 6)):
@@ -113,7 +121,7 @@ def wrist_tassel(frames, joints):
 def arrange(frames, joints):
     for f, t, head in zip(frames, TIMES, HEAD, strict=True):
         rest_hand(f, t)
-        lift(f)
+        lift(f, t)
         f["Root"] = rot(y=16.8)
         lean = smooth(4.1, 5.18, t) * smooth(6.65, 5.7, t)
         f["Head"] = rot(*(head + lean * np.array([-1.4, -12, -11])))
