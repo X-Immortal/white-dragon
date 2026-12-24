@@ -8,18 +8,18 @@
 
 [打开可旋转模型](WhiteDragon-Observatory.html) · [对照立绘与模型](renders/observatory-comparison.png) · [查看全身动作](renders/observatory.mp4)（10 秒，60 fps，无声） · [查看托星剧照](renders/observatory.png) · [打开 Blender 工程](WhiteDragon-Observatory.blend)
 
-白龙娘用右手轻拢左袖。她松开袖缘，偏头想了想，左手食指停在脸侧。她垂眼看向指尖，转腕摊开手掌，一颗星星从掌心升起。待她轻轻吹散星光，手臂落下，右手又搭回袖边。
+白龙娘一脚略靠前，双手垂在裙侧。她偏头思索，左手食指轻轻靠近下巴，右手随肩膀向后摆。她垂眼看向指尖，翻开手掌，一颗星星从掌心升起。吹散星光后，她放下手，袖摆轻晃，慢慢落定。
 
-[![拢袖、思索和托星，点击查看手势动画](renders/observatory-poses.png)](renders/observatory-gestures.webp)
+[![静立、思索和托星，点击查看手势动画](renders/observatory-poses.png)](renders/observatory-gestures.webp)
 
-用支持 WebGL 2 的浏览器打开离线预览，拖动旋转，滚轮缩放。「手势」视角可以看清两只手，「全身」视角能看到袖摆跟着手臂起落。系统开启减少动态效果时，预览停在拢袖的姿势。
+用支持 WebGL 2 的浏览器打开离线预览，拖动旋转，滚轮缩放。「手势」视角可以看清两只手，切到「全身」可查看袖摆起落，切到「侧面」可查看站姿和手臂的前后摆动。系统开启减少动态效果时，预览停在静立姿势。
 
 - 按 `K` 播放或暂停。点击播放条上的「1×」切到半速，再点一次恢复原速。用英文逗号和句号键逐帧后退或前进。
-- 点击「拢袖」「思索」「托星」「收手」定格动作。按 `C` 将托星姿势与观星台立绘并排对照，再按一次回到原来的视角和进度。
+- 点击「静立」「思索」「托星」「收手」定格动作。按 `C` 将托星姿势与观星台立绘并排对照，再按一次回到原来的视角和进度。
 
-Blender 工程打开时停在第 82 帧。第 201 帧是思索，第 329 帧是托星，第 481 帧是吹气，第 579 帧袖口落定。按 `F12` 渲染时，合成器会水平翻转画面，让角色朝向左侧的对话区。
+打开 Blender 工程，默认看到第 82 帧的全身站姿。第 201 帧是思索，第 329 帧是托星，第 481 帧是吹气，第 579 帧袖口落定。按 `F12` 渲染时，合成器会水平翻转画面，让角色朝向左侧的对话区。
 
-每只广袖由一张连通的网格构成，上端绕臂环收拢，另一圈开放边沿着袖口延伸至下摆。骨架的 `Sleeves` 集合中，`Cuff` 控制袖口，`Sleeve` 控制肘下垂褶，`Train` 控制下摆。后缀 `.L` 对应托星的左手，`.R` 对应拢袖的右手。左肘弯曲时，`Fold.L` 将袖褶向外撑开。
+每只广袖由一张连通的网格构成，上端绕臂环收拢，另一圈开放边沿着袖口延伸至下摆。骨架的 `Sleeves` 集合中，`Cuff` 控制袖口，`Sleeve` 控制肘下垂褶，`Train` 控制下摆。后缀 `.L` 对应角色的左手，`.R` 对应右手。左肘弯曲时，`Fold.L` 将袖褶向外撑开。右袖口顺着前臂向下展开，垂褶落在手腕后方。
 
 ## 动画短片《初雪》
 
@@ -100,7 +100,7 @@ node src/movies.cjs
 
 ### 重新生成观星台造型
 
-从 `WhiteDragon.blend` 重建观星台工程时，在[站姿脚本](observatory/stance.py)中调整承重侧和脚步，在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶，在[动作脚本](observatory/pose.py)中调整肩肘、手指和袖摆的运动。[表情脚本](observatory/attention.py)控制视线、头部和面部动作，[星光脚本](observatory/starlight.py)控制星体在掌心上方的生成、旋转和飘散。
+从 `WhiteDragon.blend` 重建观星台工程时，在[站姿脚本](observatory/stance.py)中调整重心、脚步和手臂长度，在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶，在[动作脚本](observatory/pose.py)中调整肩肘、手指和袖摆的运动。[表情脚本](observatory/attention.py)控制视线、头部和面部动作，[星光脚本](observatory/starlight.py)控制星体在掌心上方的生成、旋转和飘散。
 
 ```powershell
 $blender = '..\tools\blender-5.2.5-windows-x64\blender.exe'
@@ -114,7 +114,7 @@ $blender = '..\tools\blender-5.2.5-windows-x64\blender.exe'
   --python-exit-code 1 -P observatory/clearance.py -- --all
 ```
 
-[全身镜头](observatory/showcase.py)会在渲染时加入星盘地面和移动相机，工程里保存的肖像构图不变。
+[全身动画](observatory/showcase.py)在渲染时加入星盘地面，相机缓慢绕行。工程里保存的是固定机位。
 
 ```powershell
 & $blender --factory-startup -b --disable-autoexec WhiteDragon-Observatory.blend `

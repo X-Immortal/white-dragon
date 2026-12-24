@@ -83,7 +83,9 @@ if __name__ == "__main__":
     backdrop()
     dial()
     orbit(scene)
-    scene.cycles.samples = 10
+    # Sample the fine silver threads directly to keep them stable across frames.
+    scene.cycles.use_denoising = False
+    scene.cycles.samples = 32
     scene.render.image_settings.compression = 14
     scene.render.resolution_x = 1080
     scene.render.resolution_y = 1620
