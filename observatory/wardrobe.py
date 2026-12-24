@@ -425,6 +425,7 @@ class Sleeve:
         if left:
             x -= (66 * bell(i, 88, 6.5) + 44 * bell(i, 124, 13) - 32 * bell(i, 108, 9)) * inner
             edge = bell(i, 82.8, 4.4) * smooth(0.14, -0.04, u)
+            z -= 23 * bell(i, 79, 6.4) * smooth(0.19, 0.01, u)
             x += 17 * edge
             z -= 17 * edge
             y += 12 * edge
@@ -503,12 +504,18 @@ class Sleeve:
         if self.side == "R":
             z += smooth(4.3, 6.8, t) * 31 * smooth(0.79, 1, u) * smooth(9, 7.3, t)
             x += 50 * bell(t, 7.38, 0.8) * bell(u, 0.753, 0.168)
-            x += 7 * bell(t, 6.7, 0.88) * smooth(0.82, 0.96, u)
+            x += 21 * bell(t, 6.65, 0.92) * smooth(0.76, 0.94, u)
+            z += 8 * bell(t, 6.65, 0.97) * smooth(0.76, 0.92, u)
             x -= 10 * bell(t, 8.6, 0.82) * smooth(0.15, 0.01, u)
             gather = smooth(5.1, 8.2, t) * smooth(0.21, 0.02, u)
             z += gather * 33
             x -= gather * 20
         else:
+            y += 6 * bell(t, 1.96, 0.73) * smooth(0.02, 0.95, cos(a))
+            z -= 6.6 * bell(t, 2.31, 0.71) * bell(u, 0.944, 0.045) * smooth(1, 0.976, u)
+            z += 3 * bell(t, 4, 0.67) * bell(u, 0.179, 0.049)
+            z += 2.1 * bell(t, 3.4, 0.84) * smooth(0.2, 0.91, cos(a))
+            y -= 2.35 * bell(t, 3.6, 0.83) * smooth(0.2, 0.91, cos(a))
             z += 10 * bell(t, 6.35, 1.28) * (bell(u, 0.141, 0.069) - 0.5 * bell(u, 0.247, 0.059))
             tuck = smooth(5, 7.8, t) * smooth(0.17, 0.0, u)
             x -= tuck * 38 + bell(t, 7.99, 0.365) * smooth(0.18, 0.0, u) * 41
@@ -545,6 +552,18 @@ class Sleeve:
         border = smooth(OPENING - 0.4, OPENING + 1.5, np.arange(len(surface))[:, None])
         color += border * (0.89 * smooth(0.010, 0.002, np.minimum(u, 1 - u)) + 0.08 * bell(u, 0.024, 0.006))
         weights = {"Arm": arm, "Cuff": cuff, "Sleeve": 1 - arm - cuff - train, "Train": train}
+        if self.side == "L":
+            # Lift the crease inside the elbow and fan the two sides apart.
+            rows = np.arange(len(surface))[:, None]
+            fold = smooth(11, 31, rows) * smooth(55, 34, rows) * smooth(0.35, 0.94, cos(a))
+            flare = (
+                smooth(20, 51, rows)
+                * smooth(72, 52, rows)
+                * (bell(u, 0.176, 0.076) + 0.68 * bell(u, 0.775, 0.054))
+            )
+            fold += 1.19 * flare
+            weights["Fold"] = np.minimum(weights["Sleeve"] * 0.93, fold * 0.322)
+            weights["Sleeve"] -= weights["Fold"]
         self.sew("Water sleeve", surface, color, weights, closed_rows=OPENING + 1)
         self.bind_edge(surface, weights)
         self.embroider(surface)

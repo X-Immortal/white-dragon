@@ -17,13 +17,14 @@ import look
 import portrait
 import rigging
 import stance
+import starlight
 import studio
+from attention import expression
 from performance import TIMES, core
 from pose import HAND_SIZE, HEAD_SIZE, TURN, add_controls, arrange
 from wardrobe import tailor
 
 import tail
-from expression import lid_curves
 from mesh import smooth
 
 
@@ -97,17 +98,7 @@ def body():
             "Hand": ((0.49, 0.31, 0.38), (0.77, 0.56, 0.58), (0.994, 0.887, 0.94), -0.21, 0.24),
         }
     )
-    breathe = smooth(4.55, 5.27, TIMES) * smooth(6.49, 5.84, TIMES)
-    for key, values in face.mouth.items():
-        face.mouth[key] = (1 - breathe) * values + breathe * (0.78 if key == "Smile" else 0)
-    # The last smile continues across the cut; her eyes open before
-    # the head finishes turning toward the viewer.
-    for cues in (*face.eyes.values(), face.mouth):
-        for name, values in cues.items():
-            release = smooth(0.04, 0.33 if name == "Blink" else 0.45, TIMES)
-            cues[name] = values[-1] + release * (values - values[-1])
-    for eye in face.eyes.values():
-        eye.update(lid_curves(eye["Blink"], eye["Smile"]))
+    expression(face)
     arm = rigging.bind(scene, joints, face)
     # The camera faces left, with the silver knot and tail on the outer side.
     from mathutils import Matrix
@@ -202,8 +193,7 @@ def proportions():
 def close_loop(frames):
     from mathutils import Matrix
 
-    # Keep the authored greeting, using the quiet half-second before it
-    # to settle the shoulders, wrists, hair and the trailing fabric.
+    # Settle the strands and silk across the cut while the fingers hold the edge.
     for frame, t in zip(frames, TIMES, strict=True):
         if t >= 0.55:
             break
@@ -228,22 +218,24 @@ def build():
     close_loop(frames)
     rigging.animate(arm, frames)
     tailor(arm)
-    for side in ("L", "R"):
-        arm.data.collections["Sleeves"].assign(arm.data.bones["Cuff." + side])
-        arm.data.collections["Body"].unassign(arm.data.bones["Cuff." + side])
+    starlight.light(frames, joints)
+    for name in ("Cuff.L", "Cuff.R", "Fold.L"):
+        arm.data.collections["Sleeves"].assign(arm.data.bones[name])
+        arm.data.collections["Body"].unassign(arm.data.bones[name])
     for mesh in bpy.data.meshes:
         paint = mesh.color_attributes.get("Portrait")
         if paint:
             mesh.color_attributes.active_color = paint
     for marker, frame in [
-        ("Greeting", 201),
-        ("Question", 296),
-        ("Moon", 329),
-        ("Thinking", 413),
-        ("Rest", 579),
+        ("Gather the sleeve", 82),
+        ("Consider", 201),
+        ("Unfurl", 277),
+        ("Guiding star", 329),
+        ("Exhale", 481),
+        ("Settle", 579),
     ]:
         scene.timeline_markers.new(marker, frame=frame)
-    scene.frame_set(329)
+    scene.frame_set(82)
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type == "VIEW_3D":

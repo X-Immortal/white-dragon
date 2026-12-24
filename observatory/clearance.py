@@ -21,6 +21,7 @@ class Surface:
     def __init__(self, obj, graph):
         pose = obj.evaluated_get(graph)
         self.mesh = pose.data
+        self.skin_vertices = len(obj.data.vertices) if obj.modifiers.get("Line weight") else None
         matrix = np.asarray(pose.matrix_world)
         self.rotation, self.location = matrix[:3, :3], matrix[:3, 3]
         bounds = np.asarray(pose.bound_box) @ self.rotation.T + self.location
@@ -40,8 +41,18 @@ class Surface:
             return []
         hits = self.tree.overlap(other.tree)
         if self is other:
-            # Neighbouring faces share vertices along the seam.
-            return [(i, j) for i, j in hits if set(self.faces[i]).isdisjoint(self.faces[j])]
+            # The solidify modifier adds an ink shell outside the actual skin.
+            # Exclude it from finger-to-finger tests, keeping it for the cloth.
+            return [
+                (i, j)
+                for i, j in hits
+                if i < j
+                and (
+                    not self.skin_vertices
+                    or max(self.faces[i].max(), self.faces[j].max()) < self.skin_vertices
+                )
+                and set(self.faces[i]).isdisjoint(self.faces[j])
+            ]
         return hits
 
 
@@ -124,11 +135,20 @@ def verify(scene):
     hair = objects("Fringe", "Hair")
     ribbons = [o for o in objects("Pearl knot") if o.name.startswith("Ivory weave")]
     locks = [o for o in hair if o.name in {"Ripple", "Drift"}]
+    hands = objects("Hands")
     pairs = [
-        *((o, o) for o in panels),
+        *((o, o) for o in panels + hands),
+        tuple(panels),
+        *product(
+            [o for o in hands if o.vertex_groups.get("Wrist.L")],
+            [o for o in hands if o.vertex_groups.get("Wrist.R")],
+        ),
+        *product(
+            hands + objects("Bracelets"), hair + objects("Face", "Torso", "Bodice embroidery") + skirt
+        ),
         *product(sleeves, objects("Arms", "Hands", "Silk", "Torso", "Sash") + skirt),
         *product(sleeves, objects("Bracelets", "Sleeve pendants", "Girdle pendants")),
-        *product(objects("Hands"), objects("Silk", "Sash")),
+        *product(hands, objects("Silk", "Sash")),
         *product(objects("Tassel"), hair + objects("Ears")),
         *product(ribbons, hair),
         *product(objects("Parting"), objects("Horns")),

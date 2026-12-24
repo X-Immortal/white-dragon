@@ -130,8 +130,7 @@ def core(i):
     return rotations
 
 
-def secondary(frames, joints):
-    nod = HEAD
+def secondary(frames, joints, *, nod=HEAD):
     lag = np.array(list(damped(nod, 13.3, 0.57))) - nod
     drag = np.array(list(damped(nod, 8.42, 0.67))) - nod
     for i, t in enumerate(TIMES):
