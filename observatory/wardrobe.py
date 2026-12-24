@@ -1,12 +1,11 @@
 """The observatory's detached sleeves. Coordinates are in millimetres about each elbow."""
 
-import binding
 import bpy
 import look
 import numpy as np
 import rigging
 from numpy import cos, pi, sin
-from pose import CUFF_POSITION
+from pose import CUFF_OFFSET, SLEEVE_ORIGIN
 
 from arms import arm as upper_arm
 from export import UNIT, linear
@@ -19,7 +18,7 @@ OPENING = 40  # Last welded row at the top of the forearm.
 
 
 def elbow_space(drawing):
-    return ((drawing - EYE_LINE) * DRAWING_AXES - binding.ELBOW) * MM_PER_UNIT
+    return ((drawing - EYE_LINE) * DRAWING_AXES - SLEEVE_ORIGIN) * MM_PER_UNIT
 
 
 def silk():
@@ -48,7 +47,7 @@ class Sleeve:
 
     def sew(self, name, grid, shade, weights, *, closed_rows=0, loop=False):
         rows, cols = grid.shape[:2]
-        p = (grid.reshape(-1, 3) * 0.001 + binding.ELBOW * UNIT) * self.mirror
+        p = (grid.reshape(-1, 3) * 0.001 + SLEEVE_ORIGIN * UNIT) * self.mirror
         p = rigging.EYE + p @ rigging.TO_Z.T
         keep = np.ones((rows, cols), dtype=bool)
         keep[:closed_rows, -1] = False
@@ -120,7 +119,7 @@ class Sleeve:
 
         model = Sculpture()
         model.group = "Sleeve knots"
-        points = (grid / MM_PER_UNIT + binding.ELBOW) * self.mirror * DRAWING_AXES + EYE_LINE
+        points = (grid / MM_PER_UNIT + SLEEVE_ORIGIN) * self.mirror * DRAWING_AXES + EYE_LINE
         brocade(model, points if self.side == "L" else points[:, ::-1], 143)
         # Fit the six ribbons in a tangent frame, then let their undersides
         # follow the silk. A fixed number of quads would stretch at each fold.
@@ -163,10 +162,15 @@ class Sleeve:
         opening = (-3 if self.side == "R" else 2) * pi / 36
         turn = a + opening
         height = 1237 - 42 * bell(sin(turn), 0.22, 0.52)
-        start = elbow_space(upper_arm(turn, height, 10))
+        # Keep the inside of the armlet close to the arm as it swings past the bodice.
+        margin = 10 - 3 * smooth(-0.72, -1, sin(turn)) if self.side == "L" else 10
+        start = elbow_space(upper_arm(turn, height, margin))
         across = xyz(sin(turn), 0, cos(turn))
         first = start + xyz(10, -24, -3) + (6 + 3 * cos(5 * a - 0.6))[..., None] * across
         rows = [np.concatenate((p, xyz(1, 0, u)[..., :2]), axis=-1) for p in (start, first)]
+
+        if self.side == "R":
+            return rows + self.hanging_opening(u)
 
         # Width, height, depth and the weights of the upper arm and the
         # high point of the cuff. Each section goes from the lip to the
@@ -227,7 +231,6 @@ class Sleeve:
                 (0, -99, -44, 0, 0),
             ],
         ]
-        left = self.side == "L"
         for i, section in enumerate(sections):
             x, y, z, arm, cuff = np.moveaxis(spline(section, q), -1, 0)
             x *= side
@@ -235,13 +238,77 @@ class Sleeve:
             inside = smooth(0, -37, x)
             x -= (0.37 * y + 4) * arm
             x += 2 * smooth(-12, -37, x) * arm
-            x += inside * (3 + i * 3 if left else 2 + i * 1.3) * smooth(1, 0.04, cuff)
-            y -= inside * (16 if left else 15) * bell(i, 0.32, 1.12)
+            x += inside * (3 + i * 3) * smooth(1, 0.04, cuff)
+            y -= inside * 16 * bell(i, 0.32, 1.12)
             x -= inside * 6 * bell(i, 0.24, 1.3)
-            if not left:
-                x += 15 * smooth(1, 5, i) * (1 - cuff)
-            y += sin(a) * (5 if left else -6) + 3 * sin(2 * a + 0.25)
+            y += sin(a) * 5 + 3 * sin(2 * a + 0.25)
             rows.append(np.stack([x, y, z, arm, cuff], -1))
+        return rows
+
+    def hanging_opening(self, u):
+        # The upper edge follows the forearm down. The lower edge goes
+        # behind it, opening out toward the side of the skirt. Sections
+        # are measured in the resting plane of the sleeve at the elbow.
+        a = 2 * pi * u
+        rows = []
+        for y, center, width, front, back, arm in (
+            (65, -26, 40, 38, -45, 0.86),
+            (10, 0, 40, 58, -41, 0.35),
+            (-39, 6, 42, 80, -39, 0.0),
+        ):
+            x = center + width * sin(a)
+            z = (front + back) / 2 + (front - back) * cos(a) / 2
+            h = y - 11 * cos(a) + 4 * sin(a)
+            cuff = (1 - arm) * smooth(0.15, 1, cos(a)) * 0.82
+            rows.append(np.stack([x, h, z, np.full_like(u, arm), cuff], -1))
+        for y, section in (
+            (
+                -85,
+                [
+                    (46, 100),
+                    (59, 75),
+                    (62, 31),
+                    (43, -13),
+                    (10, -37),
+                    (-20, -23),
+                    (-31, 15),
+                    (-28, 55),
+                    (-21, 79),
+                ],
+            ),
+            (
+                -126,
+                [
+                    (70, 121),
+                    (85, 98),
+                    (86, 48),
+                    (66, -4),
+                    (30, -30),
+                    (-4, -18),
+                    (-23, 6),
+                    (-23, 35),
+                    (-22, 50),
+                ],
+            ),
+            (
+                -161,
+                [
+                    (80, 136),
+                    (105, 111),
+                    (108, 64),
+                    (94, 8),
+                    (53, -19),
+                    (16, -18),
+                    (0, 1),
+                    (-2, 18),
+                    (4, 32),
+                ],
+            ),
+        ):
+            x, z = spline(section, u).T
+            h = y - 7 * cos(a) + 9 * sin(a)
+            cuff = smooth(-180, -80, y) * smooth(0.1, 1, cos(a)) * 0.72
+            rows.append(np.stack([x, h, z, np.zeros_like(u), cuff], -1))
         return rows
 
     def fall(self, u):
@@ -344,7 +411,9 @@ class Sleeve:
         x += 13 * sin(10 * u + 7 * d) * smooth(0.43, 0.12, u)
         x += 8 * sin(5 * u + 4 * d) * smooth(0.57, 0.92, u)
         if not left:
-            z -= 30 * smooth(0.73, 0.995, u) * smooth(359, 218, depth)
+            x += 44 * smooth(460, 290, depth)
+            z -= 51 * smooth(0.57, 0.995, u) * smooth(446, 251, depth)
+            z -= 32 * smooth(0.36, 0, u) * smooth(417, 235, depth)
             x -= 11 * smooth(0.67, 0.97, u)
         z += 20 * bell(u, 0.085, 0.065) * sin(6.7 * d + 1.4)
         z += drape * edge[..., 2] + 9 * sin(6 * pi * u + 3 * d) * smooth(0.12, 0.01, u)
@@ -399,11 +468,11 @@ class Sleeve:
         corners = (
             [
                 (71, 0, 0),
-                (76, -52, 11),
-                (77.4, -48, 18),
-                (82.3, 41, 3),
-                (84, 33, 2),
-                (88.6, -27, 4),
+                (76, -8, 11),
+                (77.4, 4, 13),
+                (82.3, 47, 0),
+                (84, 32, 3),
+                (88.6, 7, -2),
                 (93, 0, 0),
             ]
             if left
@@ -431,10 +500,10 @@ class Sleeve:
             y += 12 * edge
             x -= 23 * bell(i, 85, 6) * smooth(0.89, 1.0, u)
         else:
-            x -= (61 * bell(i, 96, 14) + 51 * bell(i, 167, 24) - 17 * bell(i, 145, 14)) * inner
+            x -= (26 * bell(i, 96, 14) + 33 * bell(i, 167, 24)) * inner
             z += 5 * bell(i, 86, 11) * inner
-            x += (29 * bell(i, 76, 7) + 50 * bell(i, 92, 16)) * smooth(0.31, -0.05, u)
-            x += 19 * bell(i, 83, 11) * inner
+            x += 22 * bell(i, 96, 12) * smooth(0.31, -0.05, u)
+            z -= 26 * bell(i, 137, 31) * inner
         # Thin the shadows toward the free end of each diagonal. The long
         # folds start at different points along the opening, leaving light
         # planes between them.
@@ -484,8 +553,9 @@ class Sleeve:
 
         blend = (rows[-1] + free(body[0])) * 0.5
         blend[:, 4] *= 0.62
-        blend[:, 2] += 38 * np.maximum(0, cos(a))
-        blend[:, 0] += (23 if self.side == "L" else 31) * cos(a) ** 4 - 5 * sin(a)
+        if self.side == "L":
+            blend[:, 2] += 38 * np.maximum(0, cos(a))
+        blend[:, 0] += (23 if self.side == "L" else 12) * cos(a) ** 4 - 5 * sin(a)
         blend[:, 1] += 12 * sin(a + 0.54)
         rows.extend([blend, free(body[0]), free(body[15])])
         t = np.arange(90)[:, None] / 10
@@ -501,24 +571,27 @@ class Sleeve:
         fullness *= 1 - 0.73 * smooth(0.53, 0.75, u) * smooth(0.98, 0.85, u)
         fullness *= 1 - smooth(0.87, 1, abs(cos(a))) * smooth(5.8, 4.8, t)
         x += sin(a) * fullness
-        if self.side == "R":
-            z += smooth(4.3, 6.8, t) * 31 * smooth(0.79, 1, u) * smooth(9, 7.3, t)
-            x += 50 * bell(t, 7.38, 0.8) * bell(u, 0.753, 0.168)
-            x += 21 * bell(t, 6.65, 0.92) * smooth(0.76, 0.94, u)
-            z += 8 * bell(t, 6.65, 0.97) * smooth(0.76, 0.92, u)
-            x -= 10 * bell(t, 8.6, 0.82) * smooth(0.15, 0.01, u)
-            gather = smooth(5.1, 8.2, t) * smooth(0.21, 0.02, u)
-            z += gather * 33
-            x -= gather * 20
-        else:
+        if self.side == "L":
             y += 6 * bell(t, 1.96, 0.73) * smooth(0.02, 0.95, cos(a))
-            z -= 6.6 * bell(t, 2.31, 0.71) * bell(u, 0.944, 0.045) * smooth(1, 0.976, u)
+            crease = bell(t, 2.03, 0.82) * bell(u, 0.947, 0.056) * smooth(1, 0.982, u)
+            z -= 4 * crease
+            # Continue the crease across the welded seam. The two edges
+            # separate below this bend when the forearm approaches the face.
+            seam = (u + 0.5) % 1 - 0.5
+            rim = bell(t, 2.4, 0.82) * bell(seam, -0.054, 0.068)
+            x -= 17 * rim
+            y -= rim
+            z += 2 * rim
+            y += 17 * bell(t, 2.5, 1.4) * bell(seam, -0.056, 0.077)
+            y -= 18 * bell(t, 3.6, 1.0) * bell(seam, -0.035, 0.122)
+            z -= 10 * bell(t, 1.71, 0.63) * bell(u, 0.83, 0.088)
+            z += 16 * bell(t, 6.53, 1.12) * (smooth(0.76, 0.95, u) - bell(u, 0.73, 0.078))
             z += 3 * bell(t, 4, 0.67) * bell(u, 0.179, 0.049)
             z += 2.1 * bell(t, 3.4, 0.84) * smooth(0.2, 0.91, cos(a))
             y -= 2.35 * bell(t, 3.6, 0.83) * smooth(0.2, 0.91, cos(a))
             z += 10 * bell(t, 6.35, 1.28) * (bell(u, 0.141, 0.069) - 0.5 * bell(u, 0.247, 0.059))
             tuck = smooth(5, 7.8, t) * smooth(0.17, 0.0, u)
-            x -= tuck * 38 + bell(t, 7.99, 0.365) * smooth(0.18, 0.0, u) * 41
+            x -= tuck * 29 + bell(t, 7.99, 0.365) * smooth(0.18, 0.0, u) * 28
             z += tuck * 23 + 11 * bell(t, 8.5, 0.31) * smooth(0.21, 0.01, u)
             roll = smooth(6.15, 7.66, t) * smooth(8.99, 7.94, t) * smooth(0.83, 1, u)
             x += roll * 65
@@ -529,7 +602,7 @@ class Sleeve:
         z -= (11 if self.side == "L" else 8) * cuff * smooth(1.4, 4.1, t) * smooth(0.36, 0.94, cos(a))
         z += cos(a) * fullness * (1 - 0.3 * cuff)
         y += cuff * fullness * 0.23
-        stay = (binding.WRIST - binding.ELBOW) * CUFF_POSITION * MM_PER_UNIT
+        stay = CUFF_OFFSET * MM_PER_UNIT if self.side == "L" else 0
         surface = np.concatenate((xyz(x, y, z) + cuff[..., None] * stay, body))
         # Ease the longitudinal tension into the flare below the elbow.
         for _ in range(34):
@@ -549,12 +622,18 @@ class Sleeve:
         for _ in range(28):
             color[76:109] = 0.25 * (color[75:108] + 2 * color[76:109] + color[77:110])
         self.turnbacks(surface, color, u)
-        border = smooth(OPENING - 0.4, OPENING + 1.5, np.arange(len(surface))[:, None])
+        rows = np.arange(len(surface))[:, None]
+        if self.side == "R":
+            surface[..., 0] += 34 * smooth(77, 156, rows) * smooth(0.47, 0.74, u)
+        else:
+            surface[..., 0] += 23 * smooth(73, 86, rows) * smooth(178, 112, rows) * smooth(0.5, 0.8, u)
+            surface[..., 1] -= 5 * bell(rows, 81, 5.3) * smooth(0.145, 0.002, u)
+
+        border = smooth(OPENING - 0.4, OPENING + 1.5, rows)
         color += border * (0.89 * smooth(0.010, 0.002, np.minimum(u, 1 - u)) + 0.08 * bell(u, 0.024, 0.006))
         weights = {"Arm": arm, "Cuff": cuff, "Sleeve": 1 - arm - cuff - train, "Train": train}
         if self.side == "L":
             # Lift the crease inside the elbow and fan the two sides apart.
-            rows = np.arange(len(surface))[:, None]
             fold = smooth(11, 31, rows) * smooth(55, 34, rows) * smooth(0.35, 0.94, cos(a))
             flare = (
                 smooth(20, 51, rows)

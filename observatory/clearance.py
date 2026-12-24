@@ -136,6 +136,10 @@ def verify(scene):
     ribbons = [o for o in objects("Pearl knot") if o.name.startswith("Ivory weave")]
     locks = [o for o in hair if o.name in {"Ripple", "Drift"}]
     hands = objects("Hands")
+    bracelets = objects("Bracelets")
+    # The band sits on the wrist. Only the loose links must clear the palm.
+    charms = [o for o in bracelets if o.parent_bone.startswith("Charm")]
+    pendants = objects("Sleeve pendants", "Girdle pendants")
     pairs = [
         *((o, o) for o in panels + hands),
         tuple(panels),
@@ -143,11 +147,11 @@ def verify(scene):
             [o for o in hands if o.vertex_groups.get("Wrist.L")],
             [o for o in hands if o.vertex_groups.get("Wrist.R")],
         ),
-        *product(
-            hands + objects("Bracelets"), hair + objects("Face", "Torso", "Bodice embroidery") + skirt
-        ),
+        *product(hands + bracelets, hair + objects("Face", "Torso", "Bodice embroidery") + skirt),
         *product(sleeves, objects("Arms", "Hands", "Silk", "Torso", "Sash") + skirt),
-        *product(sleeves, objects("Bracelets", "Sleeve pendants", "Girdle pendants")),
+        *product(sleeves, bracelets + pendants),
+        *product(hands + bracelets, pendants),
+        *product(hands, charms),
         *product(hands, objects("Silk", "Sash")),
         *product(objects("Tassel"), hair + objects("Ears")),
         *product(ribbons, hair),

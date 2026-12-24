@@ -1,20 +1,22 @@
-"""Stage the gesture from the supporting hip to the raised palm and the fall of the silk."""
+"""Stage the gesture from the shoulders to the raised palm and the fall of the silk."""
 
 import numpy as np
 from attention import glance
 from binding import DIGITS, ELBOW, FLIP, HAND, SIDES, UP, WRIST, Joint
 from movement import LOWER, UPPER, axes, between, curve, rot, swing
 from performance import TIMES, damped, pendulum, secondary, transforms
-from stance import HIP, MM
+from stance import BRACELET_SHIFT, ELBOW_SHIFT, HIP, MM, WRIST_SHIFT
 
 from mesh import smooth, unit
 
-CUFF_POSITION = 0.57
+SLEEVE_ORIGIN = ELBOW + ELBOW_SHIFT
+CUFF_OFFSET = 0.57 * LOWER
 HAND_SIZE = 1.105
 HEAD_SIZE = 1.097
 PIN_SHIFT = np.array([-51, 0, 95])
-FOREARM = unit(FLIP @ LOWER)
-TURN = 2 * np.outer(FOREARM, FOREARM) - np.eye(3)
+# Set the clasp on the outer edge, where the tassel can hang past the palm.
+BRACELET = axes(FLIP @ LOWER, [0, 0, 1])
+TURN = BRACELET @ rot(y=108) @ BRACELET.T
 
 
 def add_controls(joints):
@@ -42,15 +44,35 @@ def add_controls(joints):
         j.head = pivot + TURN @ (j.head - pivot)
         j.tip = pivot + TURN @ (j.tip - pivot)
     for side, mirror in SIDES:
-        pivot = mirror @ (ELBOW + CUFF_POSITION * LOWER)
+        elbow = mirror @ ELBOW_SHIFT
+        wrist = mirror @ WRIST_SHIFT
+        joints["Arm." + side].tip += elbow
+        for name in ("Forearm", "Radius"):
+            j = joints[name + "." + side]
+            j.head += elbow
+            j.tip += wrist
+        for name, j in joints.items():
+            if not name.endswith("." + side):
+                continue
+            part = name.split(".")[0]
+            if part in {"Sleeve", "Train"}:
+                j.head += elbow
+                j.tip += elbow
+            if part in DIGITS or part == "Wrist":
+                j.head += wrist
+                j.tip += wrist
+            if part in {"Charm", "CharmSilk"}:
+                j.head += mirror @ BRACELET_SHIFT
+                j.tip += mirror @ BRACELET_SHIFT
+        pivot = mirror @ (SLEEVE_ORIGIN + CUFF_OFFSET if side == "L" else SLEEVE_ORIGIN)
         joints["Cuff." + side] = Joint("Forearm." + side, pivot, pivot - UP * 144)
     # A pivot below the elbow lets the gathered silk rise and move forward.
-    pivot = ELBOW + np.array([0, -364, 242]) / MM
+    pivot = SLEEVE_ORIGIN + np.array([0, -364, 242]) / MM
     joints["Fold.L"] = Joint("Sleeve.L", pivot, pivot + UP * 128)
 
 
 def pose_arm(f, side, clavicle, elbow, reach, direction, normal, roll):
-    # Send roll down the radius; only the residual flexion belongs to the
+    # Send roll down the radius. Only the residual flexion belongs to the
     # wrist. The bracelet and thumb then turn together inside a loose cuff.
     mirror = FLIP if side == "R" else np.eye(3)
     arm = swing(mirror @ UPPER, elbow)
@@ -75,52 +97,46 @@ def pose_fingers(f, side, fingers):
 
 
 def rest_hand(f, t):
-    # Release the cloth before the other elbow lifts. On the return, the
-    # index finds the edge first and the other fingers follow.
-    yaw, shrug, out, forward, sweep, drop, depth = curve(
+    # The free arm hangs from the shoulder. A small backswing follows the
+    # turn of the ribs, then the hand follows the elbow on the way down.
+    reach = between(t, 1.62, 3.12, 3.95, 5.31)
+    offer = between(t, 4.23, 5.53, 6.58, 8.32)
+    release = between(t, 7.83, 8.56, 8.85, 9.69)
+    shift = reach - 0.54 * offer + 0.76 * release
+    follow = curve(
         t,
-        (0, 11, 4, 83, 72, 152, -66, 94),
-        (1.26, 11, 4, 83, 72, 152, -66, 94),
-        (1.62, 9, 4, 89, 68, 142, -62, 111),
-        (2.12, 4, 3, 108, 18, 115, -75, 146),
-        (2.66, 2, 2, 112, -5, 103, -82, 149),
-        (3.8, 2.5, 1.6, 111, -2, 103, -84, 150),
-        (5.45, 2, 2, 112, -5, 103, -82, 149),
-        (6.95, 3.5, 2.6, 109, -1, 99, -79, 150),
-        (7.88, 3, 1.5, 112, -6, 102, -85, 153),
-        (8.52, 4, 3, 109, 10, 108, -82, 156),
-        (9.13, 10, 4, 91, 64, 140, -62, 118),
-        (9.68, 11, 4, 83, 72, 152, -66, 94),
-        (10, 11, 4, 83, 72, 152, -66, 94),
+        (0, 0, 0, 0),
+        (1.58, 0, 0, 0),
+        (2.90, -12, 8, -8),
+        (3.54, -8, 6, -6),
+        (4.89, 13, -4, 6),
+        (5.75, 9, -2, 5),
+        (6.95, 5, 0, 3),
+        (7.91, 3, 2, 1),
+        (8.77, -10, 6, -6),
+        (9.47, 3, -1, 1),
+        (10, 0, 0, 0),
     )
-    at_waist = between(t, 1.32, 2.62, 8.59, 9.57)
-    loosen = between(t, 1.25, 1.64, 1.82, 2.36) + between(t, 8.44, 9.05, 9.28, 9.75)
-    forward -= 6 * at_waist
+    forward, out, turn = follow
     pose_arm(
         f,
         "R",
-        rot(y=yaw, z=shrug),
-        [-out, -171 + 15 * at_waist, forward],
-        [sweep + 4 * at_waist, drop, depth - 13 * at_waist],
-        [
-            99 - 16 * at_waist,
-            -20 - 46 * at_waist,
-            -15 + 16 * at_waist + 11 * loosen - 5 * between(t, 5.88, 6.46, 7.07, 7.78),
-        ],
-        [-10 - 12 * at_waist, -43 + 27 * at_waist, -94 + 5 * at_waist],
-        -10 + 3 * at_waist,
+        rot(y=2.8 - 2 * shift, z=2.2 + shift),
+        [-79 - 5 * shift, -175, -8 - 6 * shift],
+        [-1 - out, -184, 69 + forward],
+        [-3 + 0.52 * out, -100, 10 + 0.7 * forward],
+        [97, 0, -24 + turn],
+        -2 + turn,
     )
-    pose_fingers(
-        f,
-        "R",
-        [
-            (6 - 3 * loosen, 12 - 4 * loosen, -1),
-            (9 - 4 * loosen, 16 - 4 * loosen, 0),
-            (13 - 4 * loosen, 18 - 4 * loosen, 1),
-            (18 - 3 * loosen, 22 - 3 * loosen, 3),
-            (4, 9, -10),
-        ],
-    )
+    fingers = []
+    for i, (base, bend, spread) in enumerate(
+        ((6, 11, 4), (10, 19, 0), (14, 23, -2), (19, 28, -4), (5, 12, -16))
+    ):
+        at = t - 0.036 * i
+        flex = between(at, 2, 2.97, 3.76, 4.94) - between(at, 4.94, 5.8, 6.64, 7.79)
+        curl = 3 * flex + 4 * between(at, 7.94, 8.83, 8.97, 9.79)
+        fingers.append((base + curl, bend + curl, spread))
+    pose_fingers(f, "R", fingers)
 
 
 def lift(f, t):
@@ -128,16 +144,18 @@ def lift(f, t):
     # the elbow, so the forearm follows an arc of constant length.
     yaw, shrug, x, forward, dx, dy, dz = curve(
         t,
-        (0, -10, -4, 48, 36, 6, -92, 178),
-        (1.50, -10, -4, 48, 36, 6, -92, 178),
-        (1.77, -11, -3, 53, 45, 6, -83, 181),
+        (0, -4, -3, 64, 1, 15, -174, 101),
+        (0.74, -3, -3.5, 64, -4, 16, -175, 96),
+        (1.38, -5, -3, 65, 4, 18, -168, 108),
+        (1.72, -8, -2, 64, 26, 23, -129, 157),
+        (1.96, -11, -2, 64, 52, 7, -64, 184),
         (2.12, -12, -1, 64, 67, -13, -12, 197),
         (2.51, -10, 2, 71, 80, -59, 111, 148),
-        (2.87, -5, 5, 65, 85, -82, 165, 78),
-        (3.11, -4, 6, 62, 86, -82, 174, 69),
-        (3.39, -4, 6, 62, 86, -82, 174, 69),
-        (3.64, -4, 6, 62, 86, -82, 174, 69),
-        (3.80, -4.2, 5.85, 62, 86, -81, 173, 72),
+        (2.87, -5, 5, 64, 78, -82, 166, 69),
+        (3.11, -4, 9, 54, 78, -91, 174, 48.5),
+        (3.39, -4, 9, 54, 78, -91, 174, 48.5),
+        (3.64, -4, 9, 54, 78, -91, 174, 48.5),
+        (3.80, -4.2, 8.6, 55, 78, -90, 173, 51),
         (3.99, -5, 5, 64, 85, -65, 152, 107),
         (4.40, -10, 0, 69, 77, -23, 96, 171),
         (4.78, -10, -1, 58, 78, 10, 82, 177),
@@ -149,22 +167,24 @@ def lift(f, t):
         (7.99, -12, 2, 48, 92, 3, 148, 131),
         (8.32, -11, 1, 57, 89, 29, 132, 145),
         (8.67, -10, -1, 66, 71, 37, 59, 186),
-        (9.04, -11, -3, 57, 50, 18, -51, 189),
-        (9.42, -10, -4, 48, 36, 5, -94, 177),
-        (9.7, -10, -4, 48, 36, 6, -92, 178),
-        (10, -10, -4, 48, 36, 6, -92, 178),
+        (9.04, -9, -2, 59, 45, 24, -59, 187),
+        (9.31, -7, -3, 62, 14, 24, -149, 140),
+        (9.64, -3.5, -3.5, 65, -3, 16, -177, 93),
+        (10, -4, -3, 64, 1, 15, -174, 101),
     )
     palm = curve(
         t,
-        (0, -19, -87, 64, -70, 9, -72),
-        (1.59, -19, -87, 64, -70, 9, -72),
-        (1.93, -28, -67, 76, -84, -11, -63),
+        (0, -4, -98, 20, -89, -3, -37),
+        (0.88, -5, -99, 15, -83, 0, -39),
+        (1.43, -2, -97, 18, -88, -1, -35),
+        (1.70, 6, -79, 51, -91, -3, -31),
+        (1.93, -19, -45, 82, -87, -7, -52),
         (2.24, -61, 18, 74, -81, -24, -58),
         (2.60, -71, 83, 17, -76, -32, -58),
-        (2.95, -66, 82, -52, -65, -44, -65),
-        (3.12, -68, 71, -67, -66, -45, -63),
-        (3.52, -68, 71, -67, -66, -45, -63),
-        (3.72, -68, 71, -67, -66, -45, -63),
+        (2.95, -64, 78, -62, -65, -44, -65),
+        (3.12, -70, 80, -82, -66, -45, -63),
+        (3.52, -70, 80, -82, -66, -45, -63),
+        (3.72, -70, 80, -82, -66, -45, -63),
         (3.83, -65, 78, -60, -67, -45, -63),
         (3.99, -66, 73, -23, -78, -35, -46),
         (4.28, -41, 47, 61, -79, 2, -42),
@@ -177,14 +197,15 @@ def lift(f, t):
         (8.13, 49, 17, 82, -13, 96, 0),
         (8.41, 61, 2, 76, -37, 87, 4),
         (8.68, 33, 6, 94, -85, 49, -18),
-        (9.03, 1, -61, 88, -87, -6, -46),
-        (9.38, -24, -88, 60, -67, 11, -73),
-        (9.7, -19, -87, 64, -70, 9, -72),
-        (10, -19, -87, 64, -70, 9, -72),
+        (9.03, 26, -28, 94, -75, 39, 10),
+        (9.32, 10, -78, 58, -90, 5, -12),
+        (9.71, -6, -99, 11, -85, 1, -40),
+        (10, -4, -98, 20, -89, -3, -37),
     )
     roll = curve(
         t,
-        (0, 11),
+        (0, 3),
+        (1.4, 3),
         (1.86, 12),
         (2.36, -9),
         (2.84, -20),
@@ -198,7 +219,7 @@ def lift(f, t):
         (8.52, -8),
         (8.86, -7),
         (9.18, 8),
-        (9.65, 11),
+        (9.65, 3),
     )[0]
     pose_arm(
         f,
@@ -210,7 +231,7 @@ def lift(f, t):
         palm[3:],
         roll,
     )
-    rest = np.array([(8, 16, 2), (12, 21, 0), (17, 26, -1), (22, 32, -5), (9, 14, -14)])
+    rest = np.array([(8, 16, 2), (12, 21, 0), (17, 26, -1), (22, 32, -5), (6, 12, -18)])
     muse = np.array([(5, 12, 7), (28, 47, 0), (38, 57, -3), (45, 60, -6), (6, 19, -4)])
     open_hand = np.array([(14, 11, 8), (16, 10, 0), (23, 17, -1), (31, 21, -7), (6, 13, 4)])
     # Let the index lead by a few frames. The little finger opens last.
@@ -272,17 +293,17 @@ def arrange(frames, joints):
     for f, t, head in zip(frames, TIMES, head_angles, strict=True):
         rest_hand(f, t)
         lift(f, t)
-        f["Root"] = rot(y=16.8)
-        lean = smooth(4.1, 5.18, t) * smooth(6.65, 5.7, t)
+        f["Root"] = rot(y=11.5)
+        lean = between(t, 4.1, 5.18, 5.7, 6.65)
         resting = 1 - between(t, 1.4, 2.53, 8.81, 9.7)
         f["Head"] = rot(*head)
         for i in range(1, 6):
             key = f"Tail.{i}"
             f[key] = FLIP @ f[key] @ FLIP
         f["Chest"] = rot(
-            x=0.85 * np.sin(t * 1.85) + 2.1 * lean,
-            y=1.65 * np.sin(t * 1.1) + 4.7 * lean + 2.4 * resting,
-            z=-1.5 + 1.45 * np.cos(t * 1.85) - lean - 1.75 * resting,
+            x=-1.15 + 0.52 * np.sin(t * 1.85) + 0.9 * lean,
+            y=1.3 * np.sin(t * 1.1) + 3.6 * lean + 1.1 * resting,
+            z=-0.68 + 0.67 * np.cos(t * 1.85) - 0.6 * lean - 0.3 * resting,
         )
     secondary(frames, joints, nod=head_angles)
     # The pendant slides outside the long curl when she inclines her head.
@@ -298,28 +319,33 @@ def arrange(frames, joints):
         lead = []
         for f in frames:
             upper = f["Chest"] @ f["Clavicle." + side] @ f[arm]
-            lead.append(upper @ mirror @ UPPER)
+            lead.append(upper @ mirror @ (UPPER + ELBOW_SHIFT))
         inertia = np.asarray(lead) - np.array(list(damped(lead, 9.8, 0.67)))
         lag = np.array(list(damped(inertia, 9.6, 0.77)))
         for f, t, drag in zip(frames, TIMES, lag, strict=True):
             upper = f["Chest"] @ f["Clavicle." + side] @ f[arm]
-            release = 1 - between(t, 1.8, 2.85, 8.29, 9.29) if side == "L" else 0
+            release = 1 - between(t, 1.5, 2.74, 8.28, 9.55) if side == "L" else 0
             fall = rot(
                 -3.4 + 5 * release + 0.014 * drag[2] + 0.6 * np.sin(1.8 * t),
                 0,
                 -0.022 * drag[0] + 1.1 * np.sin(t * 1.7) + 5.5 * release,
             )
+            if side == "R":
+                fall = rot(x=8.5, z=-4) @ fall
+            else:
+                fall = rot(x=6 * release, y=9 * release, z=7.8 * release) @ fall
             f["Sleeve." + side] = upper.T @ fall
-            # The high point of the wide opening rides on the forearm without
-            # following pronation of the palm. Keep its local Z along the arm.
+            # Each opening follows the forearm from its own cutting angle.
+            # Keep the silk independent of pronation at the wrist.
             lower = upper @ f[forearm]
             direction = lower @ mirror @ LOWER
-            f["Cuff." + side] = lower.T @ swing([0, 0, 1], direction)
+            guide = [0, 0, 1] if side == "L" else [0, -184, 68]
+            f["Cuff." + side] = lower.T @ swing(guide, direction)
             if side == "L":
                 flexion = -unit(upper @ UPPER) @ unit(direction)
                 f["Fold.L"] = rot(13.1 * smooth(0.31, 0.62, flexion))
             f["Train." + side] = rot(
                 -2.6 * release + 0.017 * drag[2] + 0.72 * np.sin(1.8 * t - 0.52),
                 1.25 * np.sin(1.6 * t),
-                -0.028 * drag[0] + 1.8 * np.sin(1.95 * t - 1.1) + 5 * release,
+                -0.028 * drag[0] + 1.8 * np.sin(1.95 * t - 1.1) - 7 * release,
             )

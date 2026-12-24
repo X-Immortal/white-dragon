@@ -36,8 +36,9 @@ def lens(scene):
     cam = studio.camera(scene)
     cam.name = "Observatory · portrait"
     cam.data.type = "ORTHO"
-    cam.data.ortho_scale = 1.37
-    studio.frame(cam, (0.035, 0, 0.935), 4, 1.37)
+    # Leave room on both sides for the swinging hems in the resting pose.
+    cam.data.ortho_scale = 1.78
+    studio.frame(cam, (0.016, 0, 0.8), 4, cam.data.ortho_scale)
     scene.render.resolution_x = 1056
     scene.render.resolution_y = 1584
     scene.view_settings.exposure = 0.72
@@ -193,7 +194,7 @@ def proportions():
 def close_loop(frames):
     from mathutils import Matrix
 
-    # Settle the strands and silk across the cut while the fingers hold the edge.
+    # Settle the strands and silk across the cut as both arms come to rest.
     for frame, t in zip(frames, TIMES, strict=True):
         if t >= 0.55:
             break
@@ -227,7 +228,7 @@ def build():
         if paint:
             mesh.color_attributes.active_color = paint
     for marker, frame in [
-        ("Gather the sleeve", 82),
+        ("At ease", 82),
         ("Consider", 201),
         ("Unfurl", 277),
         ("Guiding star", 329),
