@@ -6,7 +6,11 @@
 
 ## 观星台造型
 
-用 Blender 打开 [WhiteDragon-Observatory.blend](WhiteDragon-Observatory.blend)。第 201 帧是挥手，第 329 帧是托手。按 `F12` 渲染时，合成器会水平翻转画面，让角色朝向左侧的对话区。
+[查看全身动作](renders/observatory.mp4)（10 秒，60 fps，无声） · [查看托手剧照](renders/observatory.png) · [打开 Blender 工程](WhiteDragon-Observatory.blend)
+
+镜头从正面转到侧前方，再回到正面。抬手时，袖口跟着前臂转动，袖摆稍后才荡起来。
+
+工程默认停在第 329 帧的托手姿势。把时间轴拖到第 201 帧可以看挥手时的袖口。按 `F12` 渲染时，合成器会水平翻转画面，让角色朝向左侧的对话区。
 
 观星台沿用《初雪》的表情和手势。骨架的 `Sleeves` 集合中，`Cuff` 跟随前臂，`Sleeve` 控制肘下的垂布，`Train` 控制长袖下摆。后缀 `.L` 对应托起的左手，`.R` 对应腰前的右手。袖内遮住的肘部省去了皮肤网格，改成短袖时可从 [原版模型](WhiteDragon.blend) 取回。
 
@@ -92,7 +96,27 @@ node src/movies.cjs
 从 `WhiteDragon.blend` 重建观星台工程时，可在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶，在[姿态脚本](observatory/pose.py)中调整双手和下摆动作。
 
 ```powershell
+$blender = '..\tools\blender-5.2.5-windows-x64\blender.exe'
 & $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P observatory/make.py
+```
+
+运行[穿模检查](observatory/clearance.py)时，默认检查首尾帧和时间轴标记。加上 `-- --all` 会逐帧检查衣袖、手、发饰、龙角、龙翼和龙尾是否碰到相邻部件。
+
+```powershell
+& $blender --factory-startup -b --disable-autoexec WhiteDragon-Observatory.blend `
+  --python-exit-code 1 -P observatory/clearance.py -- --all
+```
+
+[全身镜头](observatory/showcase.py)会在渲染时加入星盘地面和移动相机，工程里保存的肖像构图不变。
+
+```powershell
+& $blender --factory-startup -b --disable-autoexec WhiteDragon-Observatory.blend `
+  --python-exit-code 1 -P observatory/showcase.py -a
+Copy-Item -LiteralPath work/observatory/frames/f0329.png -Destination renders/observatory.png
+wsl.exe --exec ffmpeg -y -xerror -framerate 60 -start_number 1 -i work/observatory/frames/f%04d.png `
+  -frames:v 600 -vf "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=color_trc=bt709" `
+  -c:v libx264 -preset slow -crf 15 -g 120 -colorspace bt709 -color_primaries bt709 -color_trc bt709 `
+  -movflags +faststart renders/observatory.mp4
 ```
 
 ### 重新渲染《初雪》
