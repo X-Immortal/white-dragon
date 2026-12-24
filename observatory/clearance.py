@@ -5,6 +5,7 @@ from functools import cached_property
 from itertools import product
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils.bvhtree import BVHTree
@@ -75,15 +76,58 @@ def objects(*names):
     return meshes
 
 
+def check_sleeve(obj):
+    # One continuous panel, open only at the armlet and along the hem.
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(obj.data)
+        bm.verts.ensure_lookup_table()
+        if any(not (e.is_boundary or e.is_contiguous) for e in bm.edges):
+            raise ValueError(f"{obj.name}: loose or inconsistent seam")
+        boundaries = {e for e in bm.edges if e.is_boundary}
+        seen = set()
+        stack = [bm.verts[0]] if bm.verts else []
+        while stack:
+            vertex = stack.pop()
+            if vertex in seen:
+                continue
+            seen.add(vertex)
+            stack.extend(e.other_vert(vertex) for e in vertex.link_edges)
+        if len(seen) != len(bm.verts):
+            raise ValueError(f"{obj.name}: disconnected panel")
+        loops = 0
+        while boundaries:
+            edge = boundaries.pop()
+            loops += 1
+            first, vertex = edge.verts
+            while vertex != first:
+                following = [e for e in vertex.link_edges if e in boundaries]
+                if len(following) != 1:
+                    raise ValueError(f"{obj.name}: split edge at {vertex.index}")
+                edge = following[0]
+                boundaries.remove(edge)
+                vertex = edge.other_vert(vertex)
+        if loops != 2:
+            raise ValueError(f"{obj.name}: expected two openings, got {loops}")
+    finally:
+        bm.free()
+
+
 def verify(scene):
     sleeves = objects("Sleeves", "Sleeve knots")
+    panels = [o for o in sleeves if o.name.startswith("Water sleeve.")]
+    if len(panels) != 2:
+        raise ValueError("Expected one sleeve panel on each arm")
+    for panel in panels:
+        check_sleeve(panel)
     skirt = objects("Skirt")
     hair = objects("Fringe", "Hair")
     ribbons = [o for o in objects("Pearl knot") if o.name.startswith("Ivory weave")]
     locks = [o for o in hair if o.name in {"Ripple", "Drift"}]
     pairs = [
-        *((o, o) for o in sleeves if o.name.startswith(("Water sleeve", "Folded mantle", "Gathered silk"))),
+        *((o, o) for o in panels),
         *product(sleeves, objects("Arms", "Hands", "Silk", "Torso", "Sash") + skirt),
+        *product(sleeves, objects("Bracelets", "Sleeve pendants", "Girdle pendants")),
         *product(objects("Hands"), objects("Silk", "Sash")),
         *product(objects("Tassel"), hair + objects("Ears")),
         *product(ribbons, hair),

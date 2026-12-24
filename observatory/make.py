@@ -16,12 +16,14 @@ import hands
 import look
 import portrait
 import rigging
+import stance
 import studio
 from performance import TIMES, core
 from pose import HAND_SIZE, HEAD_SIZE, TURN, add_controls, arrange
 from wardrobe import tailor
 
 import tail
+from expression import lid_curves
 from mesh import smooth
 
 
@@ -98,6 +100,14 @@ def body():
     breathe = smooth(4.55, 5.27, TIMES) * smooth(6.49, 5.84, TIMES)
     for key, values in face.mouth.items():
         face.mouth[key] = (1 - breathe) * values + breathe * (0.78 if key == "Smile" else 0)
+    # The last smile continues across the cut; her eyes open before
+    # the head finishes turning toward the viewer.
+    for cues in (*face.eyes.values(), face.mouth):
+        for name, values in cues.items():
+            release = smooth(0.04, 0.33 if name == "Blink" else 0.45, TIMES)
+            cues[name] = values[-1] + release * (values - values[-1])
+    for eye in face.eyes.values():
+        eye.update(lid_curves(eye["Blink"], eye["Smile"]))
     arm = rigging.bind(scene, joints, face)
     # The camera faces left, with the silver knot and tail on the outer side.
     from mathutils import Matrix
@@ -189,6 +199,21 @@ def proportions():
                 ob.data.materials[0] = bpy.data.materials["Frost · Silk"]
 
 
+def close_loop(frames):
+    from mathutils import Matrix
+
+    # Keep the authored greeting, using the quiet half-second before it
+    # to settle the shoulders, wrists, hair and the trailing fabric.
+    for frame, t in zip(frames, TIMES, strict=True):
+        if t >= 0.55:
+            break
+        weight = smooth(0, 0.55, t)
+        for bone, rotation in frame.items():
+            start = Matrix(frames[-1][bone]).to_quaternion()
+            end = Matrix(rotation).to_quaternion()
+            frame[bone] = np.array(start.slerp(end, weight).to_matrix())
+
+
 def build():
     bpy.context.preferences.filepaths.save_version = 0
     bpy.context.preferences.filepaths.file_preview_type = "NONE"
@@ -197,8 +222,10 @@ def build():
     proportions()
     portrait.moonlight()
     portrait.crown()
+    stance.settle(scene)
     frames = [core(i) for i in range(len(TIMES))]
     arrange(frames, joints)
+    close_loop(frames)
     rigging.animate(arm, frames)
     tailor(arm)
     for side in ("L", "R"):
