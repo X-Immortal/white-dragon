@@ -6,15 +6,20 @@
 
 ## 观星台造型
 
-[打开可旋转模型](WhiteDragon-Observatory.html) · [对照立绘与模型](renders/observatory-comparison.png) · [查看全身动作](renders/observatory.mp4)（10 秒，60 fps，无声） · [查看托掌剧照](renders/observatory.png) · [打开 Blender 工程](WhiteDragon-Observatory.blend)
+[打开可旋转模型](WhiteDragon-Observatory.html) · [对照立绘与模型](renders/observatory-comparison.png) · [查看全身动作](renders/observatory.mp4)（10 秒，60 fps，无声） · [查看托星剧照](renders/observatory.png) · [打开 Blender 工程](WhiteDragon-Observatory.blend)
 
-白龙娘将重心放在右腿，左脚稍稍前探。她侧过身来，左手翻掌向上，右手松松地搭在腰前。两只广袖从臂环下方一直垂到小腿。抬手时袖口随前臂展开，露出淡紫色的衬里。收手时，袖摆晚一步落下。
+白龙娘用右手轻拢左袖。她松开袖缘，偏头想了想，左手食指停在脸侧。她垂眼看向指尖，转腕摊开手掌，一颗星星从掌心升起。待她轻轻吹散星光，手臂落下，右手又搭回袖边。
 
-用支持 WebGL 2 的浏览器打开本地 HTML 文件，拖动旋转，滚轮缩放，按 `K` 播放或暂停。点击「挥手」「托掌」「收手」可定格动作。按 `C` 将托掌姿势与观星台立绘并排对照，再按一次回到刚才的视角和进度。
+[![拢袖、思索和托星，点击查看手势动画](renders/observatory-poses.png)](renders/observatory-gestures.webp)
 
-Blender 工程默认停在第 329 帧。第 201 帧是挥手，第 579 帧是收手。按 `F12` 渲染时，合成器会水平翻转画面，让角色朝向左侧的对话区。
+用支持 WebGL 2 的浏览器打开离线预览，拖动旋转，滚轮缩放。「手势」视角可以看清两只手，「全身」视角能看到袖摆跟着手臂起落。系统开启减少动态效果时，预览停在拢袖的姿势。
 
-每只袖子由一张连通的网格构成，上端绕臂环收拢，另一圈开放边沿着袖口延伸至下摆。骨架的 `Sleeves` 集合中，`Cuff` 控制袖口，`Sleeve` 控制肘下垂褶，`Train` 控制下摆。后缀 `.L` 对应托起的左手，`.R` 对应腰前的右手。
+- 按 `K` 播放或暂停。点击播放条上的「1×」切到半速，再点一次恢复原速。用英文逗号和句号键逐帧后退或前进。
+- 点击「拢袖」「思索」「托星」「收手」定格动作。按 `C` 将托星姿势与观星台立绘并排对照，再按一次回到原来的视角和进度。
+
+Blender 工程打开时停在第 82 帧。第 201 帧是思索，第 329 帧是托星，第 481 帧是吹气，第 579 帧袖口落定。按 `F12` 渲染时，合成器会水平翻转画面，让角色朝向左侧的对话区。
+
+每只广袖由一张连通的网格构成，上端绕臂环收拢，另一圈开放边沿着袖口延伸至下摆。骨架的 `Sleeves` 集合中，`Cuff` 控制袖口，`Sleeve` 控制肘下垂褶，`Train` 控制下摆。后缀 `.L` 对应托星的左手，`.R` 对应拢袖的右手。左肘弯曲时，`Fold.L` 将袖褶向外撑开。
 
 ## 动画短片《初雪》
 
@@ -95,14 +100,14 @@ node src/movies.cjs
 
 ### 重新生成观星台造型
 
-从 `WhiteDragon.blend` 重建观星台工程时，在[站姿脚本](observatory/stance.py)中调整承重侧和脚步，在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶，在[动作脚本](observatory/pose.py)中调整肩肘、手指和袖摆的运动。
+从 `WhiteDragon.blend` 重建观星台工程时，在[站姿脚本](observatory/stance.py)中调整承重侧和脚步，在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶，在[动作脚本](observatory/pose.py)中调整肩肘、手指和袖摆的运动。[表情脚本](observatory/attention.py)控制视线、头部和面部动作，[星光脚本](observatory/starlight.py)控制星体在掌心上方的生成、旋转和飘散。
 
 ```powershell
 $blender = '..\tools\blender-5.2.5-windows-x64\blender.exe'
 & $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P observatory/make.py
 ```
 
-运行[穿模检查](observatory/clearance.py)时，先检查两片袖身的连通性和开口，再检查首尾帧和时间轴标记处的姿势。加上 `-- --all` 会逐帧检查袖身自交，以及衣袖、手、挂饰、发束、龙角、龙翼和龙尾与相邻部件的相交情况。
+运行[穿模检查](observatory/clearance.py)时，先检查两片袖身的连通性和开口，再检查首尾帧和时间轴标记处的姿势。加上 `-- --all` 会逐帧检查衣袖是否自交、手指是否彼此穿插，以及手、衣袖、挂饰、发束、龙角、龙翼和龙尾是否穿过相邻部件。
 
 ```powershell
 & $blender --factory-startup -b --disable-autoexec WhiteDragon-Observatory.blend `
