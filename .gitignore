@@ -1,5 +1,38 @@
+# Local exports and render intermediates
 /work/
-/node_modules/
-__pycache__/
-.ruff_cache/
+*.glb
+/WhiteDragon*.html
+*.mp4
+/references/
+zipzippipe-bilibili-1238613841710940181-01.png
+/renders/observatory-comparison.png
+/*.srt
+/subtitles/
+/renders/*.srt
+
+# Blender backups and simulation caches
 *.blend[0-9]*
+*.blend@
+*.blend~
+blendcache_*/
+
+# Python and Node.js
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+node_modules/
+npm-debug.log*
+
+# Local settings
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
