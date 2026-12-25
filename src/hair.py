@@ -118,6 +118,7 @@ def lock(
     shine=1,
     root_segments: int = 0,
     outer: bool = False,
+    comb_side: int = 1,
 ):
     # Each key controls position, half width, thickness and angle around the head.
     knots = np.array(points, dtype=float)
@@ -149,10 +150,10 @@ def lock(
     x, y, z = np.moveaxis(grid, -1, 0)
     if model.group != "Parting":
         shape_crown(x, y, z)
-    # The comb holds the left side against the temple, leaving room for the pearl knot.
-    pressure = smooth(158, 267, x) if model.group == "Fringe" else smooth(140, 262, x)
+    # Press the locks against the temple on the side carrying the pearl knot.
+    pressure = smooth(158, 267, x * comb_side) if model.group == "Fringe" else smooth(140, 262, x * comb_side)
     comb = pressure * bell(y, 524, 137) * smooth(-157, -12, z)
-    x -= 48 * comb
+    x -= 48 * comb_side * comb
     z -= 9 * comb
     if model.group == "Fringe":
         z -= 4 * smooth(225, 317, z) * bell(y, 538, 107)
@@ -221,7 +222,7 @@ def lock(
         "Waist ringlet",
     }:
         part_at_wings(x, y, z, True)
-    model.surface(name, grid, pigment, Finish.HAIR, loop=True)
+    part = model.surface(name, grid, pigment, Finish.HAIR, loop=True)
     if not thin and tone < 0.9 and name not in ("Centre underlock", "Crest curl"):
         # Embed tapered highlights and fine grooves along the same mesh meridians.
         for index, from_t, to_t, radius, tint in [
@@ -235,6 +236,7 @@ def lock(
                 width_t *= 0.9 + 0.65 * bell(y[:, index, None], 400, 102)
             path = np.column_stack([grid[mask, index], width_t[mask] * radius])
             model.stroke("Glaze" if index < 0 else "Fine strand", path, tint, Finish.INK, n=6, steps=1)
+    return part, grid
 
 
 def cap(model):

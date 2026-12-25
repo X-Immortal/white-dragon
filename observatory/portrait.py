@@ -44,6 +44,16 @@ def moonlight():
     # Keep the skin pigment in gamut when exporting it to an 8-bit palette.
     head.materials[0].node_tree.nodes["Snow light"].outputs[0].default_value = 0.79
     look.attr(head, "Fringe shade", look.read(head, "Fringe shade") * 0.66)
+    # Curving half-tones keep the hair behind the neck readable in shadow.
+    for ob in bpy.data.collections["Underlayer"].objects:
+        if ob.data.materials[0].name != "Frost · Hair":
+            continue
+        x, y, _ = studio.vertices(ob).T
+        nape = smooth(590, 730, y) * smooth(1100, 848, y)
+        fold = np.cos(0.087 * abs(x) + 0.53 * np.sin((y - 647) / 52))
+        shade = nape * (0.08 + 0.22 * smooth(0.2, 0.66, fold))
+        for key in ("Portrait", "Pigment"):
+            look.attr(ob.data, key, look.read(ob.data, key) * (1 - shade[:, None]))
     for group in ("Arms", "Hands"):
         for ob in bpy.data.collections[group].objects:
             for layer in ("Portrait", "Pigment"):
@@ -67,14 +77,27 @@ def moonlight():
             if group == "Fringe":
                 # At the parting the overlapping roots read as one continuous surface.
                 x, y, _ = studio.vertices(ob).T
-                root = smooth(105, 26, abs(x)) * smooth(350, 271, y)
-                look.attr(ob.data, "Edge", look.read(ob.data, "Edge") * (1 - root[:, None]))
+                root = smooth(134, 22, abs(x)) * smooth(391, 272, y)
+                edge = 0.42 + 0.58 * look.read(ob.data, "Edge")
+                if ob.name.startswith("Temple loop"):
+                    edge *= smooth(758, 622, y[:, None])
+                look.attr(ob.data, "Edge", edge * (1 - root[:, None]))
+                continue
+            if group == "Parting":
+                x, y, _ = studio.vertices(ob).T
+                taper = smooth(90, 69, -x) * smooth(270, 227, y)
+                look.attr(ob.data, "Edge", np.broadcast_to(taper[:, None], (len(taper), 3)))
+                continue
+            if ob.name.startswith(("Arc", "Wind curl")):
+                x = studio.vertices(ob)[:, 0]
+                taper = 0.32 + 0.68 * smooth(483, 427, abs(x))
+                look.attr(ob.data, "Edge", look.read(ob.data, "Edge") * taper[:, None])
             for key in ("Portrait", "Pigment"):
                 color = look.read(ob.data, key)
                 look.attr(
                     ob.data,
                     key,
-                    color + (np.array([1.0, 0.95, 1.0]) - color) * (0.16 if group == "Horns" else 0.13),
+                    color + (np.array([1.0, 0.95, 1.0]) - color) * (0.16 if group == "Horns" else 0.06),
                 )
 
 
