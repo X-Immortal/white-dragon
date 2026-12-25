@@ -64,6 +64,11 @@ def moonlight():
         for ob in bpy.data.collections[group].objects:
             if not ob.data.materials[0].name.startswith(("Frost · Hair", "Frost · Horn")):
                 continue
+            if group == "Fringe":
+                # At the parting the overlapping roots read as one continuous surface.
+                x, y, _ = studio.vertices(ob).T
+                root = smooth(105, 26, abs(x)) * smooth(350, 271, y)
+                look.attr(ob.data, "Edge", look.read(ob.data, "Edge") * (1 - root[:, None]))
             for key in ("Portrait", "Pigment"):
                 color = look.read(ob.data, key)
                 look.attr(
@@ -73,23 +78,11 @@ def moonlight():
                 )
 
 
-def crown():
+def hairpin():
     # The pin follows the same displacement as the two pendant joints.
     for group in ("Pearl knot", "Tassel"):
         for ob in bpy.data.collections[group].objects:
             ob.location = np.asarray(ob.location) + rigging.TO_Z @ PIN_SHIFT * UNIT
-    for ob in bpy.data.collections["Parting"].objects:
-        points = studio.vertices(ob)
-        turn = smooth(260, 105, points[:, 1])
-        points[:, 0] += (-34 + 20 * turn) * turn
-        points[:, 2] += 38 * turn
-        set_points(ob, points)
-    for ob in bpy.data.collections["Horns"].objects:
-        p = studio.vertices(ob)
-        turn = smooth(315, 82, p[:, 1])
-        p[:, 0] += np.sign(p[:, 0]) * (46 * turn**3 - 15 * turn)
-        p[:, 1] += 16 * turn
-        set_points(ob, p)
 
 
 def set_points(ob, points):
@@ -154,50 +147,6 @@ def coil():
 def curls(arm):
     model = Sculpture()
     model.group = "Fringe"
-    swept = [
-        (185, 578, 59, 6, 6, 51),
-        (197, 683, 113, 28, 13, 46),
-        (185, 777, 144, 31, 14, 20),
-        (159, 864, 176, 26, 12, 26),
-        (143, 940, 211, 24, 11, 28),
-        (153, 1011, 271, 22, 10, 38),
-        (202, 1077, 302, 19, 9, 49),
-        (239, 1161, 279, 15, 8, 68),
-        (247, 1248, 240, 12, 8, 62),
-        (221, 1341, 225, 8, 4, 51),
-        (178, 1380, 222, 0.1, 0.1, 28),
-    ]
-    loose = [
-        (151, 526, 73, 6, 4, 35),
-        (173, 639, 109, 14, 6, 39),
-        (174, 748, 177, 16, 6, 26),
-        (139, 861, 202, 15, 6, 7),
-        (117, 968, 246, 13, 5, 27),
-        (167, 1058, 322, 11, 4, 50),
-        (219, 1132, 338, 9, 3, 33),
-        (246, 1211, 312, 6, 4, 53),
-        (241, 1270, 277, 0.1, 0.1, 68),
-    ]
-    far = [
-        (196, 599, 89, 18, 8, 43),
-        (186, 693, 115, 28, 13, 45),
-        (163, 814, 168, 23, 11, 11),
-        (135, 899, 213, 20, 8, 37),
-        (151, 956, 239, 15, 7, 49),
-        (215, 1010, 226, 12, 6, 63),
-        (260, 1061, 227, 6, 4, 72),
-        (263, 1114, 229, 0.1, 0.1, 22),
-    ]
-    breeze = [
-        (187, 585, 105, 9, 6, 40),
-        (188, 708, 130, 18, 8, 29),
-        (133, 805, 176, 15, 7, 24),
-        (76, 865, 197, 12, 6, 42),
-        (-38, 919, 201, 10, 6, 48),
-        (-165, 951, 223, 11, 5, 52),
-        (-240, 993, 226, 6, 4, 49),
-        (-277, 1047, 218, 0.1, 0.1, 36),
-    ]
     trail = [
         (154, 652, -73, 9, 7, 37),
         (273, 797, -89, 32, 20, 40),
@@ -210,37 +159,6 @@ def curls(arm):
         (524, 1786, -83, 11, 5, 38),
         (432, 1804, -54, 0.1, 0.1, 63),
     ]
-    cheek = [
-        (162, 544, 103, 2, 1, 54),
-        (173, 619, 135, 12, 6, 26),
-        (158, 653, 161, 9, 5, 28),
-        (125, 683, 188, 5, 3, 22),
-        (108, 702, 193, 3, 2, 19),
-        (113, 716, 194, 0.1, 0.1, 15),
-    ]
-    veil = [
-        (155, 488, 93, 6, 4, 37),
-        (186, 611, 78, 32, 13, 53),
-        (208, 714, 104, 28, 13, 68),
-        (223, 792, 139, 33, 16, 59),
-        (171, 905, 182, 28, 13, 35),
-        (189, 987, 223, 18, 11, 34),
-        (250, 1033, 211, 17, 8, 51),
-        (272, 1113, 166, 12, 6, 66),
-        (256, 1164, 178, 6, 4, 48),
-        (245, 1177, 186, 0.1, 0.1, 20),
-    ]
-    ribbon = [
-        (172, 407, -101, 4, 2, 63),
-        (252, 485, -154, 13, 8, 35),
-        (370, 536, -161, 14, 8, 53),
-        (391, 643, -124, 13, 8, 66),
-        (345, 725, -137, 12, 7, 42),
-        (312, 831, -107, 14, 6, 35),
-        (423, 931, -73, 12, 5, 32),
-        (471, 1024, -41, 5, 3, 27),
-        (419, 1082, 22, 0.1, 0.1, 34),
-    ]
     streamer = [
         (150, 653, -152, 16, 10, 22),
         (324, 785, -138, 39, 18, 38),
@@ -252,15 +170,6 @@ def curls(arm):
         (494, 1667, -116, 24, 10, 32),
         (373, 1794, -66, 14, 6, 37),
         (332, 1779, -39, 0.1, 0.1, 26),
-    ]
-    temple = [
-        (193, 477, 56, 4, 3, 23),
-        (242, 629, 59, 23, 10, 45),
-        (209, 737, 116, 26, 9, 25),
-        (207, 818, 138, 20, 6, 49),
-        (227, 887, 129, 13, 5, 35),
-        (280, 906, 85, 7, 4, 60),
-        (286, 892, 72, 0.1, 0.1, 47),
     ]
     windward = [
         (123, 667, -137, 9, 6, 43),
@@ -316,15 +225,7 @@ def curls(arm):
         ("Drift", drift, 1, True),
         ("Windward curl", windward, 1, False),
         ("Return curl", returning, -1, False),
-        ("Turned wisp", cheek, -1, True),
-        ("Outer veil", veil, -1, False),
-        ("Temple loop", ribbon, -1, True),
         ("Sash curl", streamer, -1, False),
-        ("Near temple", temple, 1, True),
-        ("Shoulder sweep", swept, -1, False),
-        ("Temple wisp", loose, -1, True),
-        ("Collar wisp", far, 1, False),
-        ("Breeze", breeze, -1, True),
         ("Outside lock", trail, -1, False),
     ):
         hair.lock(

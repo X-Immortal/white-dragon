@@ -13,6 +13,7 @@ sys.path[:0] = [str(HERE), str(ROOT / "winter"), str(ROOT / "src")]
 import acting
 import binding
 import hands
+import head
 import look
 import portrait
 import rigging
@@ -83,6 +84,8 @@ def body():
             obj.data.vertices.foreach_set(
                 "co", (studio.metric(q) - np.array(obj.location)).astype("f").ravel()
             )
+    head.comb()
+    head.iris()
     portrait.coil()
     hands.prepare()
     joints = binding.bones()
@@ -147,6 +150,7 @@ def body():
         shade.inputs[0].default_value = 0
     portrait.curls(arm)
     acting.mouth(arm, face)
+    head.fit_face()
     return scene, arm, joints
 
 
@@ -186,7 +190,11 @@ def proportions():
             if group == "Sash" and ob.data.materials[0].name != "Frost · Thread":
                 continue
             center = min(centers, key=lambda c: np.linalg.norm(np.array(ob.location) - c))
-            scale(ob, center, 1.13 if group == "Sash" else 1.27)
+            if group == "Pearl knot":
+                turn = Matrix.Rotation(np.deg2rad(19), 4, "Z")
+                ob.data.transform(turn)
+                ob.location = center + np.asarray(turn.to_3x3()) @ (np.array(ob.location) - center)
+            scale(ob, center, 1.13 if group == "Sash" else 1.015)
             if ob.name.startswith("Ivory weave"):
                 ob.data.materials[0] = bpy.data.materials["Frost · Silk"]
 
@@ -212,7 +220,7 @@ def build():
     scene, arm, joints = body()
     proportions()
     portrait.moonlight()
-    portrait.crown()
+    portrait.hairpin()
     stance.settle(scene)
     frames = [core(i) for i in range(len(TIMES))]
     arrange(frames, joints)

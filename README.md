@@ -107,14 +107,16 @@ node src/movies.cjs
 
 ### 重新生成观星台造型
 
-从 `WhiteDragon.blend` 重建观星台工程时，在[站姿脚本](observatory/stance.py)中调整重心、脚步和手臂长度，在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶，在[动作脚本](observatory/pose.py)中调整肩肘、手指和袖摆的运动。[表情脚本](observatory/attention.py)控制视线、头部和面部动作，[星光脚本](observatory/starlight.py)控制星体在掌心上方的生成、旋转和飘散。
+从 `WhiteDragon.blend` 重建观星台工程时，在[头部脚本](observatory/head.py)中调整脸型、五官、发束和龙角，在[站姿脚本](observatory/stance.py)中调整重心、脚步和手臂长度，在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶。
+
+[动作脚本](observatory/pose.py)控制肩肘、手指和袖摆的运动，[表情脚本](observatory/attention.py)控制视线、头部和面部动作，[星光脚本](observatory/starlight.py)控制星体在掌心上方的生成、旋转和飘散。
 
 ```powershell
 $blender = '..\tools\blender-5.2.5-windows-x64\blender.exe'
 & $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P observatory/make.py
 ```
 
-运行[穿模检查](observatory/clearance.py)时，先检查两片袖身的连通性和开口，再检查首尾帧和时间轴标记处的姿势。加上 `-- --all` 会逐帧检查衣袖是否自交、手指是否彼此穿插，以及手、衣袖、挂饰、发束、龙角、龙翼和龙尾是否穿过相邻部件。
+运行[穿模检查](observatory/clearance.py)时，先检查两片袖身的连通性和开口，再检查首尾帧和时间轴标记处的姿势。加上 `-- --all` 会逐帧检查衣袖是否自交、手指是否彼此穿插、发束是否穿过耳廓，以及手、衣袖、挂饰、龙角、龙翼和龙尾是否穿过相邻部件。
 
 ```powershell
 & $blender --factory-startup -b --disable-autoexec WhiteDragon-Observatory.blend `

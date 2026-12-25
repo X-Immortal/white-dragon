@@ -154,6 +154,7 @@ def verify(scene):
         *product(hands, charms),
         *product(hands, objects("Silk", "Sash")),
         *product(objects("Tassel"), hair + objects("Ears")),
+        *product(objects("Ears"), objects("Fringe", "Back hair", "Underlayer")),
         *product(ribbons, hair),
         *product(objects("Parting"), objects("Horns")),
         *product(skirt + sleeves, objects("Tail")),
