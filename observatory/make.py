@@ -231,7 +231,9 @@ def build():
     tailor(arm)
     starlight.light(frames, joints)
     for bone in arm.data.bones:
-        if bone.name.startswith(("LockTip.", "Wisp.", "SideWave.", "WaveTip.")):
+        if bone.name in {"Nape", "Curl"} or bone.name.startswith(
+            ("LockTip.", "Wisp.", "SideWave.", "WaveTip.", "Mantle.")
+        ):
             arm.data.collections["Hair and jewellery"].assign(bone)
             arm.data.collections["Body"].unassign(bone)
     for name in ("Cuff.L", "Cuff.R", "Fold.L"):

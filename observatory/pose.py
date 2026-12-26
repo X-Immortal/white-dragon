@@ -38,12 +38,18 @@ def add_controls(joints):
         if name in ("Pendant", "Tassel"):
             j.head = j.head + PIN_SHIFT
             j.tip = j.tip + PIN_SHIFT
+    # The nape turns with the head above the two wing roots. Only the
+    # exposed ends continue past the last bend of the heavy underlayer.
+    joints["Nape"] = Joint("Chest", joints["Head"].head.copy(), np.array([0, -527, -346]))
+    joints["Curl"] = Joint("Ends", np.array([0, -1250, -519]), np.array([0, -1770, -634]))
     for name in ("Charm.R", "CharmSilk.R"):
         j = joints[name]
         pivot = FLIP @ WRIST
         j.head = pivot + TURN @ (j.head - pivot)
         j.tip = pivot + TURN @ (j.tip - pivot)
     for side, mirror in SIDES:
+        pivot = joints["Wing." + side].head.copy()
+        joints["Mantle." + side] = Joint("Chest", pivot, pivot + [0, -483, -314])
         # The short locks swing from the temples. The collar and wing
         # support the long curls, leaving their lower sections free.
         depth = 84 if side == "L" else -174
@@ -310,16 +316,28 @@ def hair_motion(frames, head_angles):
     locks = lag(14, 0.46)
     tips = lag(10, 0.42)
     ends = lag(7.5, 0.49)
+    wisps = lag(5.8, 0.53)
     for i, f in enumerate(frames):
-        _, yaw, _ = head_angles[i]
+        lean, yaw, bank = head_angles[i]
         pitch, turn, tilt = locks[i]
         dip, sweep, roll = tips[i]
         curl, trail, sway = ends[i]
+        f["Nape"] = rot(
+            0.16 * (lean + pitch),
+            0.34 * yaw + 0.4 * turn,
+            0.26 * (bank + tilt) - 0.12 * turn,
+        )
+        bow, flick, twist = wisps[i] - ends[i]
+        f["Curl"] = rot(0.24 * bow, 0, -0.84 * flick + 0.56 * twist)
         f["Bangs"] = rot(0.32 * fringe[i, 0], 0, 0.96 * fringe[i, 1] - 0.57 * fringe[i, 2]) @ f["Bangs"]
         f["Crest"] = rot(0.76 * pitch, 0, -1.24 * turn + 0.74 * tilt) @ f["Crest"]
         f["Hair"] = rot(0.16 * dip, 0.09 * yaw, -0.21 * sweep + 0.13 * roll) @ f["Hair"]
         f["Ends"] = rot(0.19 * curl, 0, 0.69 * (sweep - trail) + 0.41 * (sway - roll)) @ f["Ends"]
         for side, k in (("L", 1), ("R", -1)):
+            # The outside of the mantle slides over the inner locks. Only
+            # the inward turn of the spar carries through to this layer.
+            fold = np.degrees(np.arcsin(-f["Wing." + side][2, 0]))
+            f["Mantle." + side] = rot(y=0.42 * fold)
             # The knot on her right takes up some of the slack.
             free = 1 if k == 1 else 0.78
             f["Wisp." + side] = rot(0.5 * pitch, 0.8 * turn, 0.74 * tilt + k * 0.54 * pitch)

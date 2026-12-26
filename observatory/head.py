@@ -193,10 +193,10 @@ def temples(model, side):
             (222, 472, 76, 53, 21, 58),
             (216, 597, 82, 48, 23, 60),
             (201, 675, 103, 40, 17, 46),
-            (184 if pinned else 175, 731, 130, 26, 11, 36),
-            (151 if pinned else 140, 768, 148, 13, 6, 31),
-            (118 if pinned else 107, 786, 158, 4.8, 3, 28),
-            (89 if pinned else 80, 791 if pinned else 780, 163, 0.1, 0.1, 20),
+            (184 if pinned else 175, 731, 130, 26, 11, 45),
+            (151 if pinned else 140, 768, 148, 13, 6, 43),
+            (118 if pinned else 107, 786, 158, 4.8, 3, 48),
+            (89 if pinned else 80, 791 if pinned else 780, 163, 0.1, 0.1, 55),
         ],
         tone=0.12,
     )
@@ -215,23 +215,23 @@ def temples(model, side):
     )
     loose = [
         (226, 648, 66, 43, 21, 54),
-        (212, 719, 91, 40, 18, 47),
-        (180, 789, 130, 30, 14, 34),
-        (170, 849, 153, 26, 11, 22),
-        (177, 902, 169, 17, 8, 20),
-        (193, 939, 179, 10, 5, 13),
-        (213, 962, 179, 4.5, 2.6, 9),
-        (241, 978, 177, 0.1, 0.1, 8),
+        (211, 715, 102, 39, 18, 47),
+        (178, 782, 141, 31, 14, 35),
+        (169, 842, 161, 24, 11, 27),
+        (183, 894, 172, 16, 8, 25),
+        (207, 930, 183, 10, 5, 18),
+        (232, 947, 189, 4.5, 2.6, 13),
+        (258, 948, 187, 0.1, 0.1, 12),
     ]
     tucked = [
         (221, 651, 79, 36, 17, 58),
-        (189, 725, 118, 35, 15, 45),
-        (159, 805, 144, 29, 13, 34),
-        (142, 872, 172, 22, 10, 21),
-        (144, 927, 198, 15, 7, 16),
-        (160, 965, 213, 8.6, 4.5, 16),
-        (181, 988, 218, 3.7, 2, 19),
-        (206, 999, 216, 0.08, 0.08, 22),
+        (192, 724, 121, 36, 17, 45),
+        (157, 798, 149, 29, 13, 34),
+        (140, 857, 175, 23, 11, 23),
+        (138, 913, 202, 14, 7, 18),
+        (149, 955, 219, 9, 4.5, 19),
+        (166, 983, 227, 4, 2, 23),
+        (188, 1001, 230, 0.08, 0.08, 28),
     ]
     lock(
         "Shoulder curl",
@@ -249,11 +249,11 @@ def temples(model, side):
         [
             (211, 588, 80, 0.1, 0.1, 54),
             (216, 671, 95, 10, 5, 46),
-            (193, 744, 119, 9, 4, 35),
-            (150, 814, 149, 7, 3, 29),
-            (117 if pinned else 144, 878, 163, 5, 3, 22),
-            (103 if pinned else 148, 918, 193 if pinned else 179, 3, 2, 18),
-            (102 if pinned else 191, 956 if pinned else 971, 208 if pinned else 171, 0.06, 0.06, 12),
+            (189, 741, 143, 13, 6, 38),
+            (152, 807, 176, 11, 5, 30),
+            (119 if pinned else 146, 878, 197, 8, 4, 25),
+            (107 if pinned else 158, 923, 217 if pinned else 202, 5, 2, 18),
+            (120 if pinned else 195, 973 if pinned else 960, 235 if pinned else 191, 0.06, 0.06, 12),
         ],
         thin=True,
         steps=10,
@@ -329,7 +329,14 @@ def part_at_spars(x, y, z):
 def side_waves(model):
     # Replace the loose arcs above the shoulders, including the two strokes
     # on each wave. Leave the long locks attached to the back of the head.
+    hem = {
+        "Waist wave": (62, 51),
+        "Hip curl": (108, 66),
+        "Trailing wave": (135, -20),
+        "Curl over sash": (77, 20),
+    }
     for group in ("Back hair", "Underlayer"):
+        family = ""
         for obj in list(bpy.data.collections[group].objects):
             p = studio.vertices(obj)
             x, y, z = p.T
@@ -337,6 +344,23 @@ def side_waves(model):
                 if y.max() < 850 and abs(x.mean()) > 210:
                     bpy.data.objects.remove(obj, do_unlink=True)
                     continue
+                # The model stores the ink and highlight just after their lock.
+                if not obj.name.startswith(("Fine strand", "Glaze")):
+                    family = obj.name.removesuffix(" 2")
+                if family == "Parted tip":
+                    # Carry the fork up along the diagonal wave so it does not
+                    # emerge abruptly across the full width of the ribbon.
+                    root = smooth(1460, 1026, y)
+                    x -= 198 * root
+                    z -= 63 * root
+                # The inner waves turn back into the silhouette at different
+                # heights. Sweep both their strokes and their tips up together.
+                if family in hem:
+                    lift, reach = hem[family]
+                    turn = smooth(1690, 2100, y)
+                    direction = np.sign(x.mean())
+                    x += direction * reach * turn**2
+                    y -= (lift - 24 * direction) * turn
                 outer = smooth(201, 356, abs(x)) * smooth(991, 836, y)
                 y += outer * ((30 - 13 * np.sign(x)) * bell(y, 581, 112) - 23 * bell(y, 791, 90))
                 x -= np.sign(x) * outer * (38 - 20 * bell(y, 606, 72))
@@ -361,6 +385,7 @@ def side_waves(model):
     for side in (1, -1):
         silver.nape_locks(model, side)
     model.group = "Back hair"
+    silver.mantle(model)
     for side in (1, -1):
         silver.ear_locks(model, side)
         hair.lock(

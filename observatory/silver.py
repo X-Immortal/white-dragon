@@ -40,21 +40,20 @@ def parting(color, x, y, z):
 
 
 def glints(grid):
-    """Reflect the sky in tapered strokes along the curve of each lock."""
+    """A broad crescent of sky splits along the crown's parting."""
     x, y, z = np.moveaxis(grid, -1, 0)
     a = angles(grid.shape[1])
-    phase = 0.027 * x + 0.006 * z
-    h = y - 410 + 0.14 * abs(x) + 7 * np.sin(phase)
-    s = np.sign(x.mean()) * np.sin(a) - 0.002 * h + 0.13 * np.cos(phase)
-    # A concave upper edge and a broken lower edge follow the ridge.
-    top = -9 - 31 * (s + 0.11) ** 2 + 7 * np.sin(phase + 3 * s)
-    reach = 0.84 + 0.27 * np.cos(phase)
-    tip = -22 + 53 * bell(s, -0.14, 0.31) + 32 * bell(s, -0.58, 0.11)
-    tip += 42 * bell(s, 0.37, 0.12) + 23 * bell(s, 0.65, 0.08)
-    tip += 19 * bell(s, -0.22, 0.065) - 23 * bell(s, 0.01, 0.083)
-    light = smooth(top - 5, top + 6, h) * smooth(tip * reach + 7, tip * reach - 5, h)
-    glint = bell(s, 0.26, 0.073) * bell(h, 43, 12)
-    return np.maximum(light, glint) * smooth(0.47, 0.85, np.cos(a))
+    phase = 0.014 * x.mean() + 0.004 * z.mean()
+    h = y - 412 + 0.16 * abs(x) + 9 * np.sin(phase)
+    # The outer edge turns down along the lock. Break the reflection once,
+    # leaving the adjoining strip narrower than the central lobe.
+    s = np.sign(x.mean()) * np.sin(a) - 0.0016 * h + 0.15 * np.cos(phase)
+    top = -6 - 39 * (s + 0.1) ** 2 + 6 * np.sin(phase + 3 * s)
+    length = 0.83 + 0.21 * np.cos(phase)
+    bottom = -33 + 66 * bell(s, -0.16, 0.45) + 53 * bell(s, 0.5, 0.155)
+    bottom -= 33 * bell(s, 0.255, 0.085)
+    light = smooth(top - 3, top + 3, h) * smooth(length * bottom + 4, length * bottom - 4, h)
+    return light * smooth(0.49, 0.83, np.cos(a))
 
 
 def shade_nape(points):
@@ -86,34 +85,44 @@ def lock_coordinates(grid):
 
 
 def back_locks(grid):
-    """Narrow lavender strokes on the crown widen as each curl turns over."""
+    """Layer pearl-white planes over the violet half-tone inside each wave."""
     x, y, z = np.moveaxis(grid, -1, 0)
     t, s, c = lock_coordinates(grid)
     phase = 0.012 * x.mean() + 0.007 * z.mean()
-    turn = 0.225 * np.cos(8 * t + phase)
+    curl = smooth(677, 1660, y)
+    turn = 0.24 * np.sin(8 * t + phase)
     u = (s + turn) / (1 + s * turn)
-    bend = 0.5 + 0.5 * np.sin(12 * t + phase)
-    curl = smooth(850, 1730, y)
-    shade = 0.43 * smooth(0.89 - 0.16 * curl, 0.99, abs(u))
-    shade += smooth(0.03, -0.72, c) * (0.04 + 0.53 * curl)
-    shade += 0.69 * smooth(0.06, -0.03, abs(u - 0.68) - (0.16 + 0.16 * curl) * bend)
-    split = u + 0.4 + 0.22 * np.sin(t * 5 + phase)
-    shade += 0.65 * smooth(0.06, -0.03, abs(split) - 0.15 * (1 - bend))
-    shade += 0.13 * curl + 0.09 * bell(t, 1, 0.13)
-    # Ease the ink at overlaps. Keep the ridge dark in profile.
+
+    # Split the inner edge into two tapered wedges. Leave a broad area of
+    # uninterrupted white on the crown, opening the wedges below the wings.
+    fold = bell(t, 0.66 + 0.17 * np.sin(phase), 0.19)
+    width = 0.14 + 0.21 * curl + 0.25 * fold
+    edge = 0.96 - width + 0.11 * np.sin(12 * t + phase)
+    shade = 0.53 * smooth(edge - 0.042, edge + 0.054, u)
+    shard = 0.13 * fold
+    shade += 0.56 * fold * smooth(shard + 0.045, shard - 0.03, abs(u - edge + 0.23))
+    low = 0.79 - 0.23 * curl + 0.18 * np.cos(8 * t - phase)
+    shade += 0.47 * smooth(low, low + 0.11, -u)
+    shade += 0.57 * smooth(0.19, -0.47, c) + 0.16 * curl
+
+    # A second, slender strand peels off at the bend. The reflected edge
+    # follows the same curve even as the section twists into profile.
+    arc = u + 0.32 - 0.21 * np.cos(7 * t + phase)
+    split = bell(t, 0.46 - 0.17 * np.sin(phase), 0.17)
+    shade += 0.47 * split * smooth(0.14 * split + 0.04, 0.018, abs(arc))
+    shade *= 0.56 + 0.44 * smooth(425, 920, y)
+    shade += 0.14 * smooth(0.86, 0.985, t) * curl
+    color = mix("fffcff", "ac96cb", np.minimum(1, shade))
+    gleam = bell(arc, -0.16, 0.069) * split + bell(u, edge + 0.115, 0.078) * fold
+    gleam += 0.83 * bell(u, -0.26, 0.18) * bell(y, 1510 + 182 * np.cos(phase), 214)
+    color = mix(color, "ffffff", np.minimum(1, gleam) * smooth(-0.26, 0.31, c))
+
     amount = smooth(-70, -260, z)
     amount = np.maximum(amount, 0.96 * smooth(0.18, -0.46, c) * smooth(150, 235, abs(x)))
     amount *= smooth(176, 363, y)
     overlap = amount * (0.28 + 0.72 * smooth(468, 204, abs(x)))
     overlap *= 1 - 0.85 * smooth(0.77, 0.97, c)
-    # Split the broad rear planes into uneven ribbons that turn together.
-    ridge = u - 0.19 + 0.17 * np.sin(6 * t + phase)
-    stroke = bell(t, 0.53 + 0.18 * np.cos(phase), 0.21)
-    shade += 0.43 * stroke * smooth(0.14 * stroke + 0.06, 0.05, abs(ridge))
-    color = mix("fdfaff", "ad9aca", np.minimum(1, shade))
-    gleam = bell(ridge, -0.18, 0.076) * stroke + 0.76 * bell(u, -0.2, 0.19) * (1 - bend)
-    color = mix(color, "ffffff", np.minimum(1, gleam) * smooth(-0.24, 0.57, c))
-    return color, amount * (0.91 - 0.15 * smooth(1300, 1840, y)), 1 - 0.77 * overlap
+    return color, amount * 0.97, 1 - (0.76 - 0.25 * curl) * overlap
 
 
 def silk_planes(grid):
@@ -169,16 +178,23 @@ def lock(model, name, points, **options):
     color = mix(color, "fffaff", smooth(385, 285, y) * 0.72)
     if name in {"Shoulder curl", "Long side curl", "Temple fall"}:
         color = mix(color, silk_planes(grid), smooth(455, 712, y) * 0.82)
+    if name in {"Shoulder curl", "Long side curl", "Shoulder fibre"}:
+        # A narrow warm reflection on the locks facing the cheek.
+        cheek = bell(y, 676, 118) * smooth(0.14, -0.67, s) * smooth(0.1, 0.69, c)
+        color = mix(color, "fce1e4", 0.37 * cheek)
     if model.group == "Fringe":
         lit = smooth(225, 385, y) * smooth(606, 478, y) * smooth(-0.3, 0.8, c)
-        # Leave a cooler half-tone either side of the white reflection.
-        shoulder = bell(y, 403 - 0.14 * abs(x), 76)
-        color = mix(color, "e1d8f3", lit * shoulder * 0.53)
+        # Keep the face of the lock pale. Collect the lavender inside the
+        # overlapping edges, where it continues down to the tip.
+        plane = smooth(0.12, 0.77, c) * smooth(674, 513, y)
+        color = mix(color, "fffaff", plane * (0.71 - 0.44 * shadow))
+        shoulder = bell(y, 406 - 0.16 * abs(x), 83)
+        color = mix(color, "f1e7f9", lit * shoulder * 0.46)
         cut = s + 0.26 + 0.15 * np.cos(7 * t + side)
         length = bell(t, 0.73, 0.14)
         line = smooth(0.11 * length + 0.04, 0.025, abs(cut)) * length * smooth(0.24, 0.77, c)
-        color = mix(color, "c3afdb", 0.59 * line)
-        color = mix(color, "ffffff", 0.8 * bell(cut, 0.17, 0.066) * length)
+        color = mix(color, "bfabd1", 0.36 * line)
+        color = mix(color, "ffffff", 0.48 * bell(cut, 0.17, 0.066) * length)
         color = parting(color, x, y, z)
     elif model.group == "Parting":
         color = mix(color, "c1afd6", 0.55 * smooth(0.18, 0.38, s) * smooth(0.87, 0.63, t))
@@ -201,6 +217,119 @@ def lock(model, name, points, **options):
     width = (0.73 + 0.29 * bell(y[:, i], 504, 125)) * fade
     path = np.column_stack((grid[:, i], width))[width > 0.025]
     model.stroke("Hairline", path, "816994", Finish.INK, n=6, steps=1)
+
+
+def mantle(model):
+    def wave(name, knots, thin=False):
+        hair.lock(model, name, knots, steps=8, outer=True, thin=thin, tone=1)
+
+    # Two fine ridges follow the crown into the crossing above the wings.
+    wave(
+        "Crown fibre",
+        [
+            (-12, 227, -62, 0.08, 0.08, 181),
+            (-37, 263, -196, 10, 4, 187),
+            (-52, 363, -283, 15, 7, 193),
+            (-49, 508, -327, 17, 7, 191),
+            (-37, 645, -335, 16, 7, 182),
+            (-15, 762, -344, 12, 5, 177),
+            (13, 853, -356, 7, 3, 173),
+            (22, 914, -373, 2, 1, 171),
+            (18, 973, -393, 0.1, 0.1, 172),
+        ],
+        thin=True,
+    )
+    wave(
+        "Nape fibre",
+        [
+            (108, 302, -210, 0.08, 0.08, 157),
+            (123, 414, -286, 9, 4, 164),
+            (124, 545, -332, 14, 7, 165),
+            (112, 692, -349, 18, 8, 162),
+            (90, 828, -372, 16, 8, 166),
+            (58, 955, -406, 12, 6, 173),
+            (23, 1064, -430, 8, 4, 172),
+            (-21, 1150, -473, 3, 2, 175),
+            (-45, 1203, -498, 0.08, 0.08, 179),
+        ],
+        thin=True,
+    )
+    # One continuous lock bridges the change in depth over each wing.
+    # The clasp side needs more room where the near wing folds in.
+    for side in (-1, 1):
+        fold = 93 if side < 0 else 0
+        path = [
+            (132, 314, -169, 0.05, 0.05, 143),
+            (167, 428, -240, 22, 12, 139),
+            (189, 567, -277, 32, 16, 142),
+            (199, 696, -311, 38, 19, 148),
+            (202, 782, -354, 40, 18, 154),
+            (192, 884, -403 - 0.52 * fold, 46, 22, 161),
+            (175, 1008, -441 - fold, 52, 24, 166),
+            (163, 1150, -458 - fold, 55, 26, 171),
+            (182, 1286, -490 - 0.69 * fold, 48, 23, 177),
+            (225, 1409, -525 - 0.31 * fold, 37, 17, 178),
+            (265, 1502, -532, 26, 12, 172),
+            (276, 1572, -522, 18, 9, 164),
+            (256, 1635 + side * 32, -511, 8, 4, 160),
+            (215, 1686 + side * 51, -502, 0.08, 0.08, 155),
+        ]
+        wave("Shoulder cascade", [(side * x, y, z, w, d, side * a) for x, y, z, w, d, a in path])
+    # The centre lock doubles back over the root of the tail.
+    wave(
+        "Tail cascade",
+        [
+            (1, 1279, -453, 0.08, 0.08, 184),
+            (45, 1447, -503, 33, 18, 169),
+            (31, 1565, -538, 43, 21, 164),
+            (-16, 1679, -567, 40, 24, 177),
+            (-28, 1772, -594, 34, 20, 191),
+            (11, 1860, -620, 33, 18, 186),
+            (76, 1941, -644, 25, 13, 176),
+            (90, 2009, -645, 17, 9, 169),
+            (66, 2069, -638, 9, 5, 160),
+            (8, 2125, -605, 0.08, 0.08, 164),
+        ],
+    )
+    wave(
+        "Split end",
+        [
+            (-144, 1582, -468, 1, 1, 203),
+            (-210, 1714, -507, 26, 13, 186),
+            (-197, 1832, -535, 30, 17, 182),
+            (-153, 1924, -581, 25, 12, 171),
+            (-139, 1998, -601, 21, 11, 167),
+            (-173, 2068, -604, 14, 6, 169),
+            (-223, 2101, -591, 8, 4, 183),
+            (-290, 2102, -549, 0.1, 0.1, 203),
+        ],
+    )
+    wave(
+        "Trailing tip",
+        [
+            (208, 1588, -464, 0.05, 0.05, 173),
+            (245, 1701, -497, 23, 11, 161),
+            (202, 1801, -536, 28, 14, 172),
+            (170, 1896, -558, 23, 13, 190),
+            (201, 1968, -578, 19, 10, 184),
+            (275, 2014, -549, 12, 7, 184),
+            (343, 2012, -508, 6, 4, 192),
+            (386, 1978, -452, 0.1, 0.1, 188),
+        ],
+    )
+    wave(
+        "Loose fibre",
+        [
+            (104, 1498, -551, 0.05, 0.05, 175),
+            (130, 1616, -572, 10, 5, 166),
+            (108, 1720, -585, 9, 4, 172),
+            (66, 1811, -603, 7, 4, 187),
+            (76, 1903, -646, 6, 3, 189),
+            (145, 1993, -634, 4, 2, 185),
+            (218, 2029, -594, 0.1, 0.1, 167),
+        ],
+        thin=True,
+    )
 
 
 def nape_locks(model, side):
@@ -257,9 +386,9 @@ def nape_locks(model, side):
         [
             (153, 375, -97, 0.1, 0.1, 75),
             (187, 519, -164, 42, 18, 74),
-            (211, 655, -208, 58, 25, 68),
-            (206, 751, -251, 68, 26, 64),
-            (156, 874, -305, 60, 26, 56),
+            (206, 655, -201, 48, 23, 68),
+            (188, 751, -237, 57, 23, 64),
+            (151, 874, -286, 55, 24, 56),
             (143, 1029, -345, 54, 23, 44),
             (187, 1196, -382, 57, 27, 45),
             (204, 1327, -382, 54, 22, 56),
