@@ -95,7 +95,7 @@ def body():
     face = acting.Face(scene)
     look.PALETTES.update(
         {
-            "Hair": ((0.35, 0.32, 0.53), (0.71, 0.69, 0.87), (0.99, 0.956, 1.0), -0.26, 0.34),
+            "Hair": ((0.395, 0.35, 0.57), (0.79, 0.75, 0.93), (1.076, 1.032, 1.08), -0.31, 0.26),
             "Horn": ((0.26, 0.24, 0.37), (0.54, 0.50, 0.65), (0.962, 0.954, 1.0), -0.32, 0.19),
             "Silk": ((0.32, 0.27, 0.48), (0.68, 0.61, 0.84), (0.984, 0.966, 1.0), -0.23, 0.26),
             "Skin": ((0.58, 0.37, 0.44), (0.85, 0.65, 0.72), (0.991, 0.921, 0.91), -0.26, 0.19),
@@ -103,7 +103,7 @@ def body():
         }
     )
     expression(face)
-    arm = rigging.bind(scene, joints, face)
+    arm = rigging.bind(scene, joints, face, weights=portrait.skin_weights)
     # The camera faces left, with the silver knot and tail on the outer side.
     from mathutils import Matrix
 
@@ -178,6 +178,8 @@ def proportions():
         for ob in bpy.data.collections[group].objects:
             if ob.type == "MESH":
                 scale(ob, rigging.EYE, HEAD_SIZE)
+                if group in {"Fringe", "Back hair", "Underlayer"}:
+                    portrait.drape(ob)
     for ob in bpy.data.collections["Hands"].objects:
         wrist = binding.WRIST.copy()
         if ob.vertex_groups.get("Wrist.R"):

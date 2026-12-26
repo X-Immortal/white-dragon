@@ -132,9 +132,9 @@ def verify(scene):
     for panel in panels:
         check_sleeve(panel)
     skirt = objects("Skirt")
-    hair = objects("Fringe", "Hair")
+    locks = objects("Fringe", "Back hair", "Underlayer")
+    hair = locks + objects("Hair")
     ribbons = [o for o in objects("Pearl knot") if o.name.startswith("Ivory weave")]
-    locks = [o for o in hair if o.name in {"Ripple", "Drift"}]
     hands = objects("Hands")
     bracelets = objects("Bracelets")
     # The band sits on the wrist. Only the loose links must clear the palm.
@@ -154,12 +154,12 @@ def verify(scene):
         *product(hands, charms),
         *product(hands, objects("Silk", "Sash")),
         *product(objects("Tassel"), hair + objects("Ears")),
-        *product(objects("Ears"), objects("Fringe", "Back hair", "Underlayer")),
+        *product(objects("Ears"), locks),
         *product(ribbons, hair),
         *product(objects("Parting"), objects("Horns")),
         *product(skirt + sleeves, objects("Tail")),
         *product(objects("Wings"), sleeves + objects("Arms", "Hands", "Tail")),
-        *product(locks, sleeves + objects("Arms", "Hands", "Wings")),
+        *product(locks, sleeves + objects("Arms", "Wings", "Silk")),
     ]
     arm = next(o for o in scene.objects if o.type == "ARMATURE")
     keyframes = {scene.frame_start, scene.frame_end, *(marker.frame for marker in scene.timeline_markers)}

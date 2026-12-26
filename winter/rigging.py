@@ -123,7 +123,7 @@ def skin(obj, arm, weights, *, units=200):
     deform.use_deform_preserve_volume = True
 
 
-def bind(scene, joints, facial=None):
+def bind(scene, joints, facial=None, *, weights=binding.weights):
     pieces = [o for o in scene.objects if o.type == "MESH"]
     arm = armature(joints)
     paints = {}
@@ -138,7 +138,7 @@ def bind(scene, joints, facial=None):
         if group == "Hands" and obj.name.startswith("Hand"):
             hand_edges = np.empty((len(obj.data.edges), 2), "i")
             obj.data.edges.foreach_get("vertices", hand_edges.ravel())
-        weights = binding.weights(group, points, hand_edges)
-        skin(obj, arm, weights, units=1600 if hand_edges is not None else 200)
+        influence = weights(group, points, hand_edges)
+        skin(obj, arm, influence, units=1600 if hand_edges is not None else 200)
         look.outline(obj, group, ink)
     return arm

@@ -1,16 +1,18 @@
 """Shoulder curls, raised wing silhouette and a coiled tail for a narrow portrait."""
 
+import binding
 import bpy
 import look
 import numpy as np
 import rigging
+import silver
 import studio
 from pose import PIN_SHIFT
 
 import hair
 import tail
 from export import UNIT, linear
-from mesh import Sculpture, smooth
+from mesh import Sculpture, mix, smooth
 from wings import ROOT as WING_ROOT
 
 # Drawing coordinates shared by the scale generator and its five bind pivots.
@@ -37,6 +39,70 @@ COIL = [
 ]
 
 
+INNER_LOCKS = ("Nape lock", "Falling curl", "Inner wave", "Turned end", "Side veil")
+
+
+def rings(ob):
+    # The first quad joins two consecutive rings of the same lock.
+    width = sorted(ob.data.polygons[0].vertices)[2]
+    return studio.vertices(ob).reshape(-1, width, 3)
+
+
+def shade_back(ob):
+    grid = rings(ob)
+    y = grid[..., 1].ravel()
+    # The same curl can face the shoulder at its root and the sky at its tip.
+    front = linear(silver.silk_planes(grid).reshape(-1, 3))
+    facing = smooth(392, 754, y) * 0.64
+    tint, amount, contour = silver.back_locks(grid)
+    back = linear(tint.reshape(-1, 3))
+    edge = 0.42 + 0.58 * look.read(ob.data, "Edge")
+    look.attr(ob.data, "Edge", edge * silver.taper(grid) * contour.reshape(-1, 1))
+    for key in ("Portrait", "Pigment"):
+        base = mix(look.read(ob.data, key), front, facing)
+        look.attr(ob.data, key, mix(base, back, amount.ravel()))
+
+
+def shade_underlayer():
+    # Curving half-tones keep the hair behind the neck readable in shadow.
+    for ob in bpy.data.collections["Underlayer"].objects:
+        if ob.data.materials[0].name != "Frost · Hair":
+            continue
+        if ob.name.startswith(INNER_LOCKS):
+            edge = look.read(ob.data, "Edge")
+            look.attr(ob.data, "Edge", 0.35 + 0.42 * edge)
+            if ob.name.startswith("Side veil"):
+                grid = rings(ob)
+                y = grid[..., 1].ravel()
+                tint, _, _ = silver.back_locks(grid)
+                paint = linear(tint.reshape(-1, 3))
+                light = smooth(363, 550, y) * smooth(1203, 886, y)
+                for key in ("Portrait", "Pigment"):
+                    look.attr(ob.data, key, mix(look.read(ob.data, key), paint, light))
+            continue
+        points = studio.vertices(ob)
+        color = linear(silver.shade_nape(points))
+        y = points[:, 1]
+        strength = smooth(522, 695, y) * smooth(2140, 1680, y)
+        for key in ("Portrait", "Pigment"):
+            look.attr(ob.data, key, mix(look.read(ob.data, key), color, strength * 0.84))
+
+
+def shade_fringe(ob):
+    grid = rings(ob)
+    x, y, _ = grid.reshape(-1, 3).T
+    root = smooth(134, 22, abs(x)) * smooth(391, 272, y)
+    edge = 0.37 + 0.63 * look.read(ob.data, "Edge")
+    # Separate the reflected sky on the bangs from the soft
+    # glints at the shoulders.
+    shine = look.read(ob.data, "Lustre") * smooth(413, 565, y[:, None])
+    glint = silver.glints(grid).reshape(-1, 1)
+    look.attr(ob.data, "Lustre", np.maximum(shine, glint))
+    if ob.name.startswith("Temple loop"):
+        edge *= smooth(758, 622, y[:, None])
+    look.attr(ob.data, "Edge", edge * (1 - root[:, None]) * silver.taper(grid))
+
+
 def moonlight():
     # Overcast light in the observatory softens the fringe shadow and the
     # recessed ground visible between the six interwoven silver ribbons.
@@ -44,16 +110,7 @@ def moonlight():
     # Keep the skin pigment in gamut when exporting it to an 8-bit palette.
     head.materials[0].node_tree.nodes["Snow light"].outputs[0].default_value = 0.79
     look.attr(head, "Fringe shade", look.read(head, "Fringe shade") * 0.66)
-    # Curving half-tones keep the hair behind the neck readable in shadow.
-    for ob in bpy.data.collections["Underlayer"].objects:
-        if ob.data.materials[0].name != "Frost · Hair":
-            continue
-        x, y, _ = studio.vertices(ob).T
-        nape = smooth(590, 730, y) * smooth(1100, 848, y)
-        fold = np.cos(0.087 * abs(x) + 0.53 * np.sin((y - 647) / 52))
-        shade = nape * (0.08 + 0.22 * smooth(0.2, 0.66, fold))
-        for key in ("Portrait", "Pigment"):
-            look.attr(ob.data, key, look.read(ob.data, key) * (1 - shade[:, None]))
+    shade_underlayer()
     for group in ("Arms", "Hands"):
         for ob in bpy.data.collections[group].objects:
             for layer in ("Portrait", "Pigment"):
@@ -74,14 +131,12 @@ def moonlight():
         for ob in bpy.data.collections[group].objects:
             if not ob.data.materials[0].name.startswith(("Frost · Hair", "Frost · Horn")):
                 continue
+            if group == "Back hair" and not ob.name.startswith(("Arc", "Loose loop", "Wind curl")):
+                shade_back(ob)
+                continue
             if group == "Fringe":
                 # At the parting the overlapping roots read as one continuous surface.
-                x, y, _ = studio.vertices(ob).T
-                root = smooth(134, 22, abs(x)) * smooth(391, 272, y)
-                edge = 0.42 + 0.58 * look.read(ob.data, "Edge")
-                if ob.name.startswith("Temple loop"):
-                    edge *= smooth(758, 622, y[:, None])
-                look.attr(ob.data, "Edge", edge * (1 - root[:, None]))
+                shade_fringe(ob)
                 continue
             if group == "Parting":
                 x, y, _ = studio.vertices(ob).T
@@ -111,6 +166,26 @@ def hairpin():
 def set_points(ob, points):
     ob.data.vertices.foreach_set("co", (studio.metric(points) - np.asarray(ob.location)).astype("f").ravel())
     ob.data.update()
+
+
+def drape(ob):
+    # Fit the side waves between the folded wings and the resting sleeves
+    # after the head and the costume have reached their final proportions.
+    points = studio.vertices(ob)
+    x, y, z = points.T
+    if y.max() < 850 or z.min() >= 0 or ob.name.startswith(INNER_LOCKS):
+        return
+    u = abs(x)
+    gather = smooth(852, 1225, y) * smooth(2860, 2258, y)
+    gather *= smooth(98, 236, u) * smooth(0, -42, z)
+    outside = smooth(-144, 25, u + z)
+    sleeve = 211 + 331 * smooth(1039, 1625, y) + 31 * smooth(1719, 2228, y)
+    z -= 0.75 * gather * 53 * np.logaddexp(0, (sleeve + z) / 53)
+    # Turn the wider section forward over the trailing edge of the wing.
+    elbow = smooth(1335, 1503, y) * smooth(1724, 1526, y)
+    z += 17 * gather * elbow * smooth(399, 539, u)
+    x += np.sign(x) * gather * outside * smooth(1658, 1358, y) * 47 * np.logaddexp(0, (75 - z - u) / 47)
+    set_points(ob, points)
 
 
 def fit_wings(points):
@@ -167,32 +242,96 @@ def coil():
         surface(part).data.materials.append(material)
 
 
+def skin_weights(group, points, hand_edges=None):
+    weights = binding.weights(group, points, hand_edges)
+    x, y, z = points.T
+    if group == "Fringe":
+        # The tips rest on the collar as the head turns.
+        contact = 0.73 * smooth(759, 953, y) * smooth(50, 140, z)
+        if contact.any():
+            weights = {joint: w * (1 - contact) for joint, w in weights.items()}
+            weights["Chest"] = contact
+    elif group in {"Back hair", "Underlayer"}:
+        # A wing folding over the back gathers the hair between the two spars.
+        # Let the outer locks move furthest, fading to zero along the spine.
+        gather = smooth(798, 1049, y) * smooth(1675, 1280, y)
+        gather *= smooth(30, 122, -z - abs(x))
+        contact = gather * np.minimum(1, abs(x) / np.maximum(82, -0.76 * z))
+        if contact.any():
+            weights = {joint: w * (1 - contact) for joint, w in weights.items()}
+            for wing, side in (("Wing.L", x > 0), ("Wing.R", x < 0)):
+                weights[wing] = weights.get(wing, 0) + contact * side
+    return weights
+
+
 def curls(arm):
     model = Sculpture()
     model.group = "Fringe"
+    # The outer lock peels away from the shoulder and clears the silk
+    # as the raised arm turns the palm over.
     trail = [
-        (154, 652, -73, 9, 7, 37),
-        (273, 797, -89, 32, 20, 40),
-        (407, 994, -26, 43, 17, 41),
-        (432, 1201, -78, 41, 19, 23),
-        (389, 1353, -76, 31, 12, 31),
-        (419, 1454, -90, 26, 11, 34),
-        (545, 1562, -130, 23, 9, 26),
-        (579, 1701, -115, 20, 8, 27),
-        (524, 1786, -83, 11, 5, 38),
-        (432, 1804, -54, 0.1, 0.1, 63),
+        (165, 626, -112, 6, 5, 39),
+        (254, 731, -112, 24, 12, 42),
+        (320, 815, -91, 34, 15, 32),
+        (375, 903, -61, 42, 17, 22),
+        (395, 990, -49, 43, 17, 20),
+        (390, 1062, -62, 34, 13, 13),
+        (368, 1125, -96, 20, 9, 21),
+        (349, 1178, -122, 8, 4, 29),
+        (354, 1211, -144, 0.06, 0.06, 32),
     ]
     streamer = [
-        (150, 653, -152, 16, 10, 22),
-        (324, 785, -138, 39, 18, 38),
-        (442, 922, -76, 42, 17, 15),
-        (445, 1074, -75, 42, 20, 26),
-        (406, 1195, -162, 44, 15, 43),
-        (503, 1371, -176, 39, 14, 52),
-        (530, 1515, -161, 32, 14, 45),
-        (494, 1667, -116, 24, 10, 32),
-        (373, 1794, -66, 14, 6, 37),
-        (332, 1779, -39, 0.1, 0.1, 26),
+        (150, 592, -184, 6, 5, 42),
+        (259, 719, -163, 29, 14, 38),
+        (371, 830, -135, 44, 16, 24),
+        (442, 939, -98, 41, 18, 27),
+        (489, 1051, -105, 37, 16, 35),
+        (503, 1158, -131, 33, 15, 41),
+        (490, 1277, -184, 32, 14, 42),
+        (522, 1412, -242, 26, 11, 36),
+        (602, 1542, -291, 14, 6, 21),
+        (651, 1627, -293, 0.1, 0.1, 11),
+    ]
+    shoulder_loop = [
+        (195, 626, -154, 1, 1, 43),
+        (256, 711, -148, 8, 5, 36),
+        (339, 779, -121, 11, 6, 33),
+        (468, 860, -117, 12, 6, 32),
+        (542, 949, -108, 12, 6, 43),
+        (562, 1036, -112, 10, 5, 50),
+        (548, 1102, -128, 7, 4, 66),
+        (501, 1157, -162, 6, 3, 93),
+        (445, 1172, -175, 0.08, 0.08, 110),
+    ]
+    wisp = [
+        (223, 611, -123, 0.1, 0.1, 45),
+        (263, 709, -108, 6, 4, 39),
+        (320, 781, -74, 9, 5, 47),
+        (411, 846, -59, 8, 4, 45),
+        (486, 907, -50, 6, 4, 36),
+        (513, 977, -45, 4, 3, 29),
+        (507, 1026, -49, 0.1, 0.1, 24),
+    ]
+    breaking_wave = [
+        (171, 564, -170, 1, 1, 45),
+        (226, 656, -164, 19, 10, 50),
+        (290, 759, -108, 29, 13, 40),
+        (358, 838, -77, 29, 11, 34),
+        (431, 879, -76, 20, 9, 32),
+        (492, 886, -97, 12, 6, 33),
+        (534, 868, -116, 6, 4, 40),
+        (548, 838, -132, 0.05, 0.05, 56),
+    ]
+    loose_ribbon = [
+        (173, 557, -125, 0.1, 0.1, 42),
+        (257, 685, -159, 6, 3, 35),
+        (323, 770, -160, 10, 5, 35),
+        (413, 816, -165, 11, 5, 46),
+        (486, 880, -179, 10, 4, 41),
+        (541, 969, -200, 8, 4, 31),
+        (547, 1043, -205, 7, 3, 32),
+        (525, 1103, -192, 5, 3, 41),
+        (463, 1144, -186, 0.08, 0.08, 51),
     ]
     windward = [
         (123, 667, -137, 9, 6, 43),
@@ -201,21 +340,22 @@ def curls(arm):
         (381, 1192, -147, 44, 15, 25),
         (402, 1340, -137, 49, 24, 24),
         (551, 1535, -146, 30, 13, 36),
-        (564, 1748, -154, 20, 8, 27),
-        (480, 1841, -127, 6, 4, 12),
-        (421, 1812, -144, 0.1, 0.1, 22),
+        (579, 1750, -188, 20, 8, 27),
+        (473, 1839, -164, 6, 4, 12),
+        (418, 1812, -162, 0.1, 0.1, 22),
     ]
     returning = [
-        (126, 663, -119, 9, 7, 28),
-        (265, 842, -110, 28, 14, 38),
-        (387, 1100, -125, 40, 15, 13),
-        (361, 1316, -89, 48, 22, 24),
-        (437, 1441, -142, 36, 12, 21),
-        (504, 1583, -146, 51, 14, 32),
-        (552, 1824, -75, 35, 12, 56),
-        (480, 1955, -46, 18, 7, 48),
-        (401, 1919, -56, 5, 3, 38),
-        (409, 1893, -65, 0.1, 0.1, 22),
+        (149, 663, -155, 9, 6, 28),
+        (277, 810, -129, 30, 16, 38),
+        (392, 1023, -143, 44, 18, 29),
+        (425, 1198, -197, 37, 16, 25),
+        (479, 1334, -247, 33, 15, 36),
+        (597, 1457, -308, 38, 17, 42),
+        (678, 1597, -310, 36, 16, 54),
+        (688, 1740, -298, 28, 12, 46),
+        (628, 1841, -287, 17, 8, 38),
+        (563, 1863, -277, 5, 3, 29),
+        (531, 1842, -276, 0.1, 0.1, 26),
     ]
     ripple = [
         (157, 669, -120, 9, 6, 37),
@@ -246,14 +386,18 @@ def curls(arm):
     for name, locks, sign, thin in (
         ("Ripple", ripple, 1, False),
         ("Drift", drift, 1, True),
+        ("Breaking wave", breaking_wave, 1, False),
+        ("Loose ribbon", loose_ribbon, 1, True),
         ("Windward curl", windward, 1, False),
         ("Return curl", returning, -1, False),
         ("Sash curl", streamer, -1, False),
         ("Outside lock", trail, -1, False),
+        ("Shoulder loop", shoulder_loop, -1, True),
+        ("Shoulder wisp", wisp, -1, True),
     ):
-        hair.lock(
-            model, name, [(x * sign, y, z, w, d, roll * sign) for x, y, z, w, d, roll in locks], thin=thin
-        )
+        path = [(x * sign, y, z, w, d, roll * sign) for x, y, z, w, d, roll in locks]
+        part, grid = hair.lock(model, name, path, thin=thin)
+        part.colors[:] = silver.silk_planes(grid).reshape(-1, 3)
     paint = {k: bpy.data.materials["Frost · " + k] for k in ("Hair", "Ink")}
     ink = {"Silver": bpy.data.materials["Frost · Silver lines"]}
     for part in model.parts:

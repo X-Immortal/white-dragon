@@ -39,12 +39,13 @@ def fringe(model):
         [
             (3, 247, 146, 1, 1, 0),
             (21, 285, 216, 30, 16, 5),
-            (37, 367, 265, 36, 15, 5),
-            (43, 454, 285, 31, 14, 7),
-            (32, 526, 286, 25, 11, 7),
-            (10, 575, 274, 16, 8, 6),
-            (-17, 602, 254, 8, 5, 4),
-            (-41, 616, 238, 0.08, 0.08, 3),
+            (40, 367, 266, 40, 16, 5),
+            (46, 449, 288, 33, 15, 7),
+            (35, 522, 289, 29, 12, 7),
+            (9, 569, 274, 20, 9, 6),
+            (-15, 596, 260, 10, 6, 4),
+            (-33, 607, 244, 5, 3, 3),
+            (-47, 607, 226, 0.08, 0.08, 2),
         ],
         root_segments=2,
     )
@@ -55,11 +56,11 @@ def fringe(model):
             (-3, 245, 144, 0.2, 0.2, 0),
             (-14, 290, 226, 25, 16, -4),
             (-21, 367, 272, 38, 16, -5),
-            (-24, 454, 293, 37, 14, -7),
+            (-26, 454, 293, 39, 16, -7),
             (-19, 520, 280, 32, 12, -8),
-            (-11, 566, 258, 19, 10, -9),
-            (9, 598, 244, 7, 5, -11),
-            (32, 615, 234, 0.06, 0.06, -12),
+            (-15, 565, 258, 21, 11, -9),
+            (4, 598, 245, 8, 5, -11),
+            (34, 619, 233, 0.06, 0.06, -12),
         ],
         root_segments=2,
     )
@@ -69,10 +70,10 @@ def fringe(model):
         [
             (1, 269, 190, 0.1, 0.1, 0),
             (16, 337, 286, 6, 3, -1),
-            (27, 422, 305, 9, 4, -2),
-            (19, 485, 314, 8, 4, -5),
-            (-4, 524, 305, 6, 3, -7),
-            (-38, 543, 281, 0.1, 0.1, -8),
+            (24, 426, 311, 8, 4, -2),
+            (14, 489, 316, 7, 4, -5),
+            (-13, 526, 302, 5, 3, -7),
+            (-52, 546, 271, 0.1, 0.1, -8),
         ],
         thin=True,
     )
@@ -110,11 +111,11 @@ def temples(model, side):
             (6, 250, 142, 1, 1, 8),
             (40, 265, 194, 37, 19, 12),
             (75, 306, 226, 52, 23, 16),
-            (100, 381, 232, 52, 21, 21),
-            (116, 455, 204, 43, 19, 28),
-            (128, 513, 175, 29, 12, 35),
-            (143, 552, 140, 13, 7, 38),
-            (155, 579 - 5 * side, 101, 0.05, 0.05, 42),
+            (99 - 6 * side, 381, 232, 54, 20, 21),
+            (112 - 10 * side, 455, 211, 49, 22, 28),
+            (125 - 9 * side, 513, 184, 34, 14, 35),
+            (141 - 6 * side, 552, 148, 18, 8, 38),
+            (157 - 3 * side, 577 + 7 * side, 122, 0.05, 0.05, 42),
         ],
         root_segments=3,
     )
@@ -123,9 +124,9 @@ def temples(model, side):
         [
             (34, 276, 182, 0.1, 0.1, 12),
             (64, 345, 246, 13, 5, 16),
-            (74, 427, 238, 10, 5, 19),
-            (85, 512, 220, 6, 4, 18),
-            (98, 567 - 4 * side, 183, 0.1, 0.1, 25),
+            (76 - 5 * side, 427, 240, 10, 5, 19),
+            (83 - 7 * side, 510, 225, 7, 4, 18),
+            (89 - 6 * side, 556 + 6 * side, 189, 0.1, 0.1, 25),
         ],
         thin=True,
     )
@@ -133,9 +134,9 @@ def temples(model, side):
         "Outer brow wisp",
         [
             (98, 372, 206, 0.1, 0.1, 24),
-            (103, 459, 223, 8, 4, 21),
-            (112, 514, 194, 6, 3, 22),
-            (133, 559 - 6 * side, 156, 0.1, 0.1, 26),
+            (108 - 10 * side, 459, 224, 8, 4, 21),
+            (121 - 11 * side, 514, 204, 6, 3, 22),
+            (139 - 12 * side, 561 + 6 * side, 166, 0.1, 0.1, 26),
         ],
         thin=True,
     )
@@ -147,12 +148,12 @@ def temples(model, side):
             (131, 287, 172, 48, 21, 26),
             (169, 375, 167, 47, 18, 32),
             (177, 466, 148, 50, 19, 41),
-            (194, 552, 102, 42, 15, 51),
-            (189, 610, 98, 36, 14, 48),
-            (164, 654, 126, 22, 11, 41),
-            (136, 678, 159, 9, 6, 34),
-            (113, 684, 174, 3.4, 3, 30),
-            (98, 681 + side * 3, 177, 0.06, 0.06, 28),
+            (190, 552, 108, 45, 17, 51),
+            (184, 610, 105, 34, 14, 48),
+            (164, 654 - 7 * side, 128, 19, 9, 41),
+            (139, 681 - 9 * side, 153, 9, 5, 34),
+            (113, 695 - 11 * side, 173, 4, 3, 30),
+            (90 + 6 * side, 696 - 13 * side, 180, 0.06, 0.06, 28),
         ],
     )
     lock(
@@ -166,6 +167,9 @@ def temples(model, side):
         ],
         thin=True,
     )
+    # The free side curls back towards the jaw. The other side falls past
+    # the clasp in a narrower, nearly vertical lock.
+    pinned = side < 0
     lock(
         "Long side curl",
         [
@@ -174,14 +178,34 @@ def temples(model, side):
             (180, 352, 109, 50, 25, 40),
             (222, 472, 76, 53, 21, 58),
             (216, 597, 82, 48, 23, 60),
-            (194, 679, 99, 41, 19, 46),
-            (171, 734, 120, 27, 12, 36),
-            (135, 774, 138, 13, 7, 31),
-            (99, 785, 149, 4, 3, 28),
-            (79, 772 + side * 4, 145, 0.1, 0.1, 27),
+            (201, 675, 103, 40, 17, 46),
+            (189 if pinned else 173, 731, 127, 26, 11, 36),
+            (164 if pinned else 132, 774, 141, 14, 6, 31),
+            (139 if pinned else 91, 788, 157, 5, 3, 28),
+            (111 if pinned else 69, 790 if pinned else 765, 161, 0.1, 0.1, 20),
         ],
         tone=0.12,
     )
+    loose = [
+        (226, 648, 66, 43, 21, 54),
+        (212, 719, 91, 40, 18, 47),
+        (180, 789, 130, 35, 15, 34),
+        (175, 849, 153, 29, 12, 22),
+        (188, 902, 165, 21, 9, 20),
+        (205, 939, 179, 13, 6, 13),
+        (229, 963, 179, 5, 3, 9),
+        (254, 969, 177, 0.1, 0.1, 8),
+    ]
+    tucked = [
+        (221, 651, 79, 36, 17, 58),
+        (189, 725, 118, 35, 15, 45),
+        (159, 805, 144, 29, 13, 34),
+        (139, 879, 164, 22, 10, 21),
+        (140, 937, 198, 16, 8, 16),
+        (156, 979, 220, 10, 5, 16),
+        (176, 1004, 227, 4, 2, 19),
+        (201, 1022, 218, 0.08, 0.08, 22),
+    ]
     lock(
         "Shoulder curl",
         [
@@ -189,39 +213,38 @@ def temples(model, side):
             (167, 326, 82, 41, 23, 48),
             (207, 437, 36, 48, 28, 54),
             (230, 578, 44, 46, 29, 64),
-            (227, 654, 47, 46, 24, 64),
-            (220, 712, 48, 43, 19, 55),
-            (198, 779, 95, 34, 17, 40),
-            (177, 871, 153, 28, 15, 32),
-            (176 + side * 5, 937, 193, 19, 10, 28),
-            (201 + side * 6, 986, 211, 11, 7, 22),
-            (247 + side * 8, 1017, 220, 0.08, 0.08, 17),
+            *(tucked if pinned else loose),
         ],
-        tone=0.14,
+        steps=10,
     )
     lock(
         "Shoulder fibre",
         [
-            (224, 611, 72, 0.08, 0.08, 52),
-            (211, 715, 94, 9, 6, 45),
-            (167, 821, 154, 8, 5, 40),
-            (142, 916, 196, 6, 3, 35),
-            (141 + side * 4, 976, 216, 0.06, 0.06, 23),
+            (211, 588, 80, 0.1, 0.1, 54),
+            (216, 671, 95, 10, 5, 46),
+            (193, 744, 119, 9, 4, 35),
+            (150, 814, 149, 7, 3, 29),
+            (117 if pinned else 144, 878, 163, 5, 3, 22),
+            (103 if pinned else 148, 918, 193 if pinned else 179, 3, 2, 18),
+            (102 if pinned else 191, 956 if pinned else 971, 208 if pinned else 171, 0.06, 0.06, 12),
         ],
         thin=True,
+        steps=10,
     )
     lock(
         "Loose side curl",
         [
-            (227, 464, 97, 0.1, 0.1, 52),
-            (245, 548, 91, 8, 5, 52),
-            (239, 633, 110, 9, 5, 48),
-            (187, 729, 142, 6, 4, 42),
-            (153, 803, 174, 8, 4, 35),
-            (154, 871, 195, 5, 3, 30),
-            (163, 914, 204, 0.08, 0.08, 28),
+            (210, 459, 98, 0.1, 0.1, 52),
+            (231, 550, 96, 8, 5, 52),
+            (233 if pinned else 245, 643, 103, 11, 5, 48),
+            (218 if pinned else 238, 721, 132, 9, 4, 39),
+            (207, 796, 145, 8, 4, 34),
+            (178 if pinned else 201, 854, 155, 6, 4, 27),
+            (174 if pinned else 218, 901, 164, 4, 3, 28),
+            (188 if pinned else 242, 933 if pinned else 915, 162 if pinned else 145, 0.08, 0.08, 24),
         ],
         thin=True,
+        steps=10,
     )
     if side > 0:
         # A broad lock slips in front of the free ear and fans out below it.
@@ -254,6 +277,28 @@ def temples(model, side):
         )
 
 
+def part_at_spars(x, y, z):
+    # Sweep the whole lock to one side of the wing. The curled ends can
+    # cross the same diagonal again below the spars.
+    if y.max() < 805 or y.min() > 1660:
+        return
+    u = abs(x)
+    across = u + z
+    shoulder = abs(y - 1120)
+    gather = smooth(762, 1007, y) * smooth(1640, 1278, y)
+    if np.mean(across[shoulder < shoulder.min() + 78]) > 0:
+        # Let the outer arcs hang in the space behind the upper arm.
+        front = -156 - 41 * smooth(295, 461, u)
+        z += gather * 31 * np.logaddexp(0, (front - z) / 31)
+    else:
+        # The wing on the clasp side folds closer to the spine.
+        space = 167 + 97 * smooth(35, -152, x)
+        tuck = gather * 47 * np.logaddexp(0, (across + space) / 47)
+        shift = 0.28 * tuck * np.tanh(x / 130)
+        x -= shift
+        z -= tuck - abs(shift)
+
+
 def side_waves(model):
     # Replace the loose arcs above the shoulders, including the two strokes
     # on each wave. Leave the long locks attached to the back of the head.
@@ -269,10 +314,25 @@ def side_waves(model):
                 y += outer * ((30 - 13 * np.sign(x)) * bell(y, 581, 112) - 23 * bell(y, 791, 90))
                 x -= np.sign(x) * outer * (38 - 20 * bell(y, 606, 72))
                 z += 34 * outer
+            if obj.name == "Nape":
+                # End the solid undercoat at the shoulder blades. Separate
+                # curls carry the silhouette down to the hem of the hair.
+                x *= 1 - 0.53 * smooth(533, 1026, y)
+                z -= 67 * smooth(718, 1356, y)
+                z += 0.86 * (-291 - z) * smooth(1188, 1942, y)
+                y -= 618 * smooth(890, 2150, y)
             # Part the hair around the ears, behind the two shoulder locks.
             ear = smooth(439, 566, y) * smooth(777, 676, y)
             z -= 63 * ear * smooth(85, 153, abs(x)) * smooth(-265, -116, z)
+            # Clear the collar and the moving shoulder. Apply the same
+            # displacement to the ink running down each underlying lock.
+            nape = smooth(676, 835, y) * smooth(1110, 901, y)
+            z -= 161 * nape * smooth(332, 211, abs(x)) * smooth(-227, -26, z)
+            part_at_spars(x, y, z)
             portrait.set_points(obj, p)
+    model.group = "Underlayer"
+    for side in (1, -1):
+        silver.nape_locks(model, side)
     model.group = "Back hair"
     for side in (1, -1):
         silver.ear_locks(model, side)
