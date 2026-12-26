@@ -470,46 +470,132 @@ def iris():
         x, y, _ = studio.vertices(obj).T
         side = np.sign(x.mean())
         u = abs(x)
-        center = 92.5 + 0.4 * side
-        dx, dy = u - center, y - eye_height(center, 601.3, side)
+        center = 92.45 + 0.4 * side
+        dx = x - side * center
+        dy = y - eye_height(center, 598.9, side)
         lid = y - eye_height(u, upper(u), side)
-        white = mix("fffcff", "c2acc1", 0.66 * smooth(19, 14, lid) + 0.31 * smooth(13, 0, lid))
-        white = mix(white, "c87985", 0.53 * smooth(61, 49, u) + 0.37 * smooth(138, 156, u))
+        white = mix("fffafb", "c2acc1", 0.44 * smooth(20, 13, lid) + 0.42 * smooth(15, 0, lid))
+        white = mix(white, "ca7c85", 0.56 * smooth(62, 49, u) + 0.34 * smooth(138, 156, u))
 
-        # A single pool of reflected light, bounded by the curved lower rim.
-        r = np.hypot(dx / 30.6, (dy + 3.6) / 31.5)
-        violet = mix("786196", "a89ad0", smooth(-18, 4, dy))
-        violet = mix(violet, "33233e", 0.53 * smooth(9, 0, lid))
-        arc = dy - 0.014 * (dx + 1.4) ** 2
-        pool = mix("d0c4e9", "efe5fa", smooth(-1, 26, dy))
-        violet = mix(violet, pool, smooth(-1.3, 1, arc))
-        rim = mix("29172d", "634d63", smooth(6, 29, dy))
-        rim = mix(rim, "e4d5ee", 0.79 * bell(dy, 13, 3.5))
-        violet = mix(violet, rim, smooth(0.902, 0.961, r))
-        pigment = mix(white, violet, smooth(1.023, 0.98, r))
-        pigment = mix(pigment, "392037", 0.58 * smooth(3.8, 0, lid))
+        # The iris stays cool under the upper lid and fades to lilac at the lower rim.
+        r = np.hypot(dx / 31.35, (dy + 1.8) / 31.65)
+        iris = mix("493964", "afa6e9", smooth(-16, 7, dy))
+        iris = mix(iris, "392741", 0.43 * smooth(11, 0, lid))
+        arc = dy - 0.014 * (dx + 3.5) ** 2
+        pool = mix("bdb3ee", "f1e6fc", smooth(-1, 24, dy))
+        iris = mix(iris, pool, smooth(-2, 2.2, arc))
+        iris = mix(iris, "77659f", 0.36 * bell(r, 0.864, 0.097))
+        iris = mix(iris, "dedcfe", 0.7 * bell(r, 0.77, 0.042) * bell(dy, 14, 8))
+        iris = mix(iris, "f8ecff", 0.56 * bell(dx, -3, 12.6) * bell(dy, 21.2, 4.6))
+        # Interrupt the crescent with short, irregular reflections.
+        angle = np.arctan2(dx, dy)
+        glints = np.cos(22 * angle + 1.35 * np.sin(7 * angle))
+        facets = smooth(-0.24, 0.9, glints) * bell(r, 0.69, 0.109) * smooth(0, 17, dy)
+        iris = mix(iris, "f7f2ff", 0.32 * facets)
+        rim = mix("3c2c4b", "ad88ab", smooth(1, 26, dy))
+        iris = mix(iris, rim, smooth(0.902, 0.981, r))
+        pigment = mix(white, iris, smooth(1.03, 0.977, r))
+        pigment = mix(pigment, "392037", 0.48 * smooth(4, 0, lid))
 
-        # Keep the small vertical pupil legible. The upper lid clips the reflection.
-        pupil = np.hypot(dx / 3.55, dy / 6.1)
-        pigment = mix(pigment, "231529", smooth(1.19, 0.84, pupil))
-        pigment = mix(pigment, "a68ab4", 0.73 * bell(dx, -0.6, 1.4) * bell(dy, 1.8, 3.3))
-        light = np.hypot((dx + side * 14) / 4.6, (dy + 16 - 0.19 * (dx * side + 14)) / 2.3)
-        pigment = mix(pigment, "fffaff", 0.87 * smooth(1.33, 0.69, light))
+        # A vertical pupil with a lilac reflection at the bottom.
+        pupil = np.hypot(dx / 4.73, dy / 6.76)
+        pigment = mix(pigment, "655194", 0.44 * bell(pupil, 0, 1.55))
+        core = mix("22142f", "624581", smooth(-5, 6, dy))
+        pigment = mix(pigment, core, smooth(1.11, 0.88, pupil))
+        pigment = mix(pigment, "d5b9ed", 0.68 * bell(dx, 0.56, 2.34) * bell(dy, 3.2, 2.47))
+
+        # Place the catchlights below the lash and on the same side in both eyes.
+        for cx, cy, rx, ry, slope, strength in (
+            (-7.85, -5.85, 3.72, 2.85, 0.33, 0.97),
+            (-13.4, -3.4, 1.22, 1.3, 0, 0.81),
+            (25.3, 9.6, 3.29, 1.39, -0.52, 0.85),
+            (20.2, 14.9, 1.21, 0.99, 0, 0.84),
+        ):
+            light = np.hypot((dx - cx) / rx, (dy - cy - slope * (dx - cx)) / ry)
+            pigment = mix(pigment, "fffaff", strength * smooth(1.27, 0.61, light))
         look.attr(obj.data, "Pigment", linear(pigment))
 
 
+def complexion(obj):
+    x, y, z = studio.vertices(obj).T
+    base = look.read(obj.data)
+    bridge = smooth(26, 11, abs(x)) * smooth(631, 642, y) * smooth(687, 674, y) * (z > 0)
+    skin = mix("fff2ef", "f8c0bf", 0.17 * bell(x, 0, 22) * bell(y, 660, 14))
+    tip = np.hypot((x - 1 + 0.15 * (y - 654)) / 5.1, (y - 654) / 5.9)
+    color = linear(skin) + smooth(1.45, 0.57, tip)[:, None] * (0.32, 0.41, 0.44)
+    mark = bell(x, -0.4 + 0.15 * (y - 665), 2.14) * bell(y, 665, 2.6)
+    paint = mix(base, mix(color, (0.54, 0.16, 0.21), 0.55 * mark), bridge)
+    # Place the glint just below the relaxed lip.
+    lip = bell(x, 0, 8.4) * bell(y, 723, 2.2) * (z > 0)
+    look.attr(obj.data, "Portrait", mix(paint, (1.11, 0.99, 0.99), 0.71 * lip))
+
+
 def face_contour(points):
-    x, y, _ = points.T
-    # Narrow the eye sockets with the irises and lashes and ease the cheek
-    # into the chin below the mouth.
-    eye = smooth(375, 523, y) * smooth(675, 637, y)
-    cheek = smooth(628, 665, y) * smooth(744, 695, y)
-    # Round the arch over the iris and let the outer corner drop with the
-    # wing of the eyelash. The same adjustment keeps the lid seam closed.
+    x, y, z = points.T
+    eye = smooth(375, 523, y) * smooth(679, 628, y)
+    cheek = smooth(628, 665, y)
+    jaw = smooth(675, 734, y) - 0.34 * smooth(741, 784, y)
+    x *= 1 - 0.032 * eye - 0.04 * cheek - 0.05 * jaw
+
+    # Both the lip seam and the skin follow the same profile.
+    z -= (4.5 * bell(y, 665, 17) + 2.2 * bell(y, 717, 11)) * bell(x, 0, 26) * smooth(128, 172, z)
+    y -= 5.5 * bell(x, 0, 34) * bell(y, 657, 28) * smooth(135, 188, z)
     corner = smooth(109, 154, abs(x)) * bell(y, 584, 66)
-    x *= 1 - 0.032 * eye - 0.045 * cheek - 0.065 * bell(y, 754, 18)
-    y -= (3.8 + 0.055 * (y - 598) - 6.8 * corner) * eye
-    y -= 0.128 * np.maximum(y - 654, 0)
+    y -= (2.7 + 0.072 * (y - 598) - 6.9 * corner) * eye
+    y -= 0.174 * np.maximum(y - 654, 0)
+
+
+def lips(points, shape):
+    x, y, z = points.T
+    width = np.max(abs(x))
+    u = x * (0.65 + 0.12 * smooth(22, 40, width))
+    v = y - 4
+    t = abs(x) / width
+    if shape == "Basis":
+        # Break the ink at the centre only where the lips meet.
+        seam = 714.3 + 0.88 * t**2 - 0.43 * bell(t, 0.52, 0.28)
+        v = seam + (v - seam) * (0.03 + 1.17 * smooth(0.14, 0.56, t))
+    elif shape in ("Smile", "Laugh"):
+        v += 1.94 * t**2
+        if shape == "Laugh":
+            v += (v - 713) * 0.13 * (1 - t**2)
+    z += skin_depth(u, v) - skin_depth(x, y)
+    x[:] = u
+    y[:] = v
+
+
+def lashes(points, upper_lash):
+    x, y, z = points.T
+    u = abs(x)
+    if upper_lash:
+        # Follow the bulge of the lid between the iris and the temple.
+        z += 4.05 * bell(u, 131, 26)
+        y += 2.56 * bell(y, 562, 11) + 1.18 * bell(u, 75, 23) * bell(y, 585, 14)
+    # Lift only the tip past the side lock so the root stays on the eyelid in profile.
+    wing = smooth(152, 174, u)
+    x -= np.sign(x) * 5.6 * wing
+    y -= 3.6 * wing
+    z += 54 * wing
+
+
+def paint_face(obj, group):
+    if group == "Eyes":
+        pigment = look.read(obj.data, "Pigment")
+        look.attr(obj.data, "Portrait", pigment * (0.91, 0.9, 0.79))
+        look.attr(obj.data, "Fire", np.zeros_like(pigment))
+    elif obj.name == "Head":
+        complexion(obj)
+    elif obj.name == "Smile":
+        look.attr(obj.data, "Portrait", mix(look.read(obj.data), (0.68, 0.17, 0.2), 0.114))
+    elif group == "Eyelids" and not obj.name.startswith("Blush"):
+        line = look.read(obj.data) * (0.59, 0.48, 0.57)
+        if obj.name.startswith("Wing"):
+            x, y, _ = studio.vertices(obj).T
+            depth = y - eye_height(abs(x), upper(abs(x)), np.sign(x))
+            line = mix(line, (0.61, 0.21, 0.24), 0.76 * smooth(-1, 29, depth))
+        elif obj.name.startswith("Lower lid"):
+            line = mix(line, (0.28, 0.1, 0.16), 0.19)
+        look.attr(obj.data, "Portrait", line)
 
 
 def fit_face():
@@ -517,34 +603,20 @@ def fit_face():
     # the corrective keys that keep the lids on the skin during a blink.
     for group in ("Face", "Eyes", "Eyelids"):
         for obj in bpy.data.collections[group].objects:
-            if group == "Eyes":
-                pigment = look.read(obj.data, "Pigment")
-                look.attr(obj.data, "Portrait", pigment * (0.91, 0.9, 0.79))
-                look.attr(obj.data, "Fire", np.zeros_like(pigment))
-            elif (group == "Eyelids" and not obj.name.startswith("Blush")) or obj.name == "Smile":
-                look.attr(obj.data, "Portrait", look.read(obj.data) * (0.59, 0.48, 0.57))
+            paint_face(obj, group)
             keys = obj.data.shape_keys
-            layers = [obj.data.vertices]
+            layers = [("Basis", obj.data.vertices)]
             if keys:
-                layers.extend(key.data for key in keys.key_blocks)
+                layers.extend((key.name, key.data) for key in keys.key_blocks)
             origin = np.asarray(obj.location)
-            for layer in layers:
+            for name, layer in layers:
                 coords = np.empty((len(layer), 3), "f")
                 layer.foreach_get("co", coords.ravel())
                 p = (coords + origin - studio.ORIGIN) @ studio.BASIS.T / studio.UNIT
-                x, y, z = p.T
                 if obj.name == "Smile":
-                    width = np.max(abs(x))
-                    u = x * (0.52 + 0.44 * smooth(22, 40, width))
-                    v = y - 5.4 + 3.3 * (x / width) ** 2 * smooth(28, 21, width)
-                    z += skin_depth(u, v) - skin_depth(x, y)
-                    x[:] = u
-                    y[:] = v
+                    lips(p, name)
                 elif obj.name.startswith(("Upper lash", "Wing", "Outer lash")):
-                    wing = smooth(138, 175, abs(x))
-                    x += np.sign(x) * 14 * wing
-                    y -= 3.4 * wing
-                    z += 38 * wing
+                    lashes(p, obj.name.startswith("Upper lash"))
                 face_contour(p)
                 layer.foreach_set("co", (studio.metric(p) - origin).astype("f").ravel())
             obj.data.update()

@@ -64,8 +64,11 @@ def check(frame, pairs, arm):
         for obj in (a, b):
             if obj not in surfaces:
                 surfaces[obj] = Surface(obj, graph)
-        cloth = surfaces[a]
-        hits = cloth.overlaps(surfaces[b])
+        surface = surfaces[a]
+        hits = surface.overlaps(surfaces[b])
+        if hits and a.name == "Head":
+            # Check lashes and lips against the skin under the inverted outline.
+            hits = [(i, j) for i, j in hits if surface.faces[i].max() < len(a.data.vertices)]
         if not hits:
             continue
         if a.name == "Open train" and b.users_collection[0].name == "Tail":
@@ -74,7 +77,7 @@ def check(frame, pairs, arm):
             matrix = np.asarray(arm.matrix_world @ root.matrix @ root.bone.matrix_local.inverted())
             spine = studio.metric(np.asarray(COIL[:2])[:, :3] * [-1, 1, 1])
             start, end = spine @ matrix[:3, :3].T + matrix[:3, 3]
-            centers = cloth.points[cloth.faces[[i for i, _ in hits]]].mean(axis=1)
+            centers = surface.points[surface.faces[[i for i, _ in hits]]].mean(axis=1)
             if np.all(np.linalg.norm(centers - start, axis=1) < np.linalg.norm(end - start)):
                 continue
         raise ValueError(f"Frame {frame}: {a.name} touches {b.name}")
@@ -134,6 +137,8 @@ def verify(scene):
     skirt = objects("Skirt")
     locks = objects("Fringe", "Back hair", "Underlayer")
     hair = locks + objects("Hair")
+    lashes = [o for o in objects("Eyelids") if o.name.startswith(("Upper lash", "Wing"))]
+    head = bpy.data.objects["Head"]
     ribbons = [o for o in objects("Pearl knot") if o.name.startswith("Ivory weave")]
     hands = objects("Hands")
     bracelets = objects("Bracelets")
@@ -155,6 +160,8 @@ def verify(scene):
         *product(hands, objects("Silk", "Sash")),
         *product(objects("Tassel"), hair + objects("Ears")),
         *product(objects("Ears"), locks),
+        *product(lashes, locks),
+        *((head, o) for o in [*lashes, bpy.data.objects["Smile"]]),
         *product(ribbons, hair),
         *product(objects("Parting"), objects("Horns")),
         *product(skirt + sleeves, objects("Tail")),
