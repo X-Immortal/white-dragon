@@ -27,13 +27,13 @@ def parting(color, x, y, z):
     mask = smooth(124, 167, z) * smooth(6, 12, u) * smooth(110, 85, u)
     d = y - crest
     shadow = smooth(-2, 2, d) * smooth(depth + 2.8, depth - 2.8, d)
-    color = mix(color, "bfb0d3", mask * shadow)
-    color = mix(color, "372536", 0.98 * mask * smooth(3.3, 0.8, abs(d)))
+    color = mix(color, "cbbde2", mask * shadow)
+    color = mix(color, "a186b7", 0.67 * mask * smooth(2.9, 0.8, abs(d)))
     drop = y - 301
     roots = smooth(300, 311, y) * smooth(405, 355, y) * smooth(152, 189, z)
     for start, slope in [(2, 0.29), (-7, -0.54), (8, 0.58)]:
         delta = x - start - slope * drop * (1 - 0.0033 * drop)
-        color = mix(color, "4c384b", 0.92 * roots * smooth(2.3, 0.3, abs(delta)))
+        color = mix(color, "9f87b6", 0.7 * roots * smooth(2.3, 0.3, abs(delta)))
     sweep = y - (253 + 0.0056 * (u - 49) ** 2 + 8 * bell(u, 7, 15))
     taper = smooth(7, 43, u) * smooth(172, 116, u) * smooth(51, 110, z)
     return mix(color, "aa99c5", 0.31 * taper * smooth(2, -4, sweep) * smooth(-22, -6, sweep))
@@ -44,15 +44,17 @@ def glints(grid):
     x, y, z = np.moveaxis(grid, -1, 0)
     a = angles(grid.shape[1])
     phase = 0.027 * x + 0.006 * z
-    h = y - 405 + 0.151 * abs(x) + 5 * np.sin(phase)
+    h = y - 410 + 0.14 * abs(x) + 7 * np.sin(phase)
     s = np.sign(x.mean()) * np.sin(a) - 0.002 * h + 0.13 * np.cos(phase)
     # A concave upper edge and a broken lower edge follow the ridge.
-    top = -6 - 25 * (s + 0.11) ** 2 + 5 * np.sin(phase + 3 * s)
+    top = -9 - 31 * (s + 0.11) ** 2 + 7 * np.sin(phase + 3 * s)
     reach = 0.84 + 0.27 * np.cos(phase)
-    tip = -20 + 57 * bell(s, -0.15, 0.40) + 22 * bell(s, -0.56, 0.13)
-    tip += 34 * bell(s, 0.40, 0.105) + 18 * bell(s, 0.65, 0.08)
-    light = smooth(top - 9, top + 6, h) * smooth(tip * reach + 9, tip * reach - 7, h)
-    return light * smooth(0.51, 0.85, np.cos(a))
+    tip = -22 + 53 * bell(s, -0.14, 0.31) + 32 * bell(s, -0.58, 0.11)
+    tip += 42 * bell(s, 0.37, 0.12) + 23 * bell(s, 0.65, 0.08)
+    tip += 19 * bell(s, -0.22, 0.065) - 23 * bell(s, 0.01, 0.083)
+    light = smooth(top - 5, top + 6, h) * smooth(tip * reach + 7, tip * reach - 5, h)
+    glint = bell(s, 0.26, 0.073) * bell(h, 43, 12)
+    return np.maximum(light, glint) * smooth(0.47, 0.85, np.cos(a))
 
 
 def shade_nape(points):
@@ -104,7 +106,13 @@ def back_locks(grid):
     amount *= smooth(176, 363, y)
     overlap = amount * (0.28 + 0.72 * smooth(468, 204, abs(x)))
     overlap *= 1 - 0.85 * smooth(0.77, 0.97, c)
-    color = mix("fffaff", "aa94c9", np.minimum(1, shade))
+    # Split the broad rear planes into uneven ribbons that turn together.
+    ridge = u - 0.19 + 0.17 * np.sin(6 * t + phase)
+    stroke = bell(t, 0.53 + 0.18 * np.cos(phase), 0.21)
+    shade += 0.43 * stroke * smooth(0.14 * stroke + 0.06, 0.05, abs(ridge))
+    color = mix("fdfaff", "ad9aca", np.minimum(1, shade))
+    gleam = bell(ridge, -0.18, 0.076) * stroke + 0.76 * bell(u, -0.2, 0.19) * (1 - bend)
+    color = mix(color, "ffffff", np.minimum(1, gleam) * smooth(-0.24, 0.57, c))
     return color, amount * (0.91 - 0.15 * smooth(1300, 1840, y)), 1 - 0.77 * overlap
 
 
@@ -125,10 +133,14 @@ def silk_planes(grid):
     shade += 0.50 * smooth(0.28, -0.41, c)
     shade += 0.14 * smooth(1241, 2050, y) + 0.18 * bell(t, 1, 0.17)
     shade += 0.17 * bell(y, 651, 156)
-    color = mix("fffbff", "ab96c1", np.minimum(1, shade))
+    turnback = ridge + 0.39 + 0.17 * np.cos(7 * t + phase)
+    feather = bell(t, 0.53 + 0.15 * np.sin(phase), 0.16)
+    shade += 0.32 * feather * smooth(0.07 + 0.1 * feather, 0.02, abs(turnback))
+    color = mix("fefbff", "b099c9", np.minimum(1, shade))
     # Separate the long glints from the pointed reflection on the crown.
     light = 0.84 * bell(ridge, -0.29, 0.18) * bell(y, 854 + 100 * np.cos(phase), 135)
     light += 0.72 * bell(ridge, edge - 0.17, 0.085) * fold
+    light += 0.91 * bell(turnback, -0.17, 0.08) * feather
     light += 0.62 * bell(ridge, 0.16, 0.26) * bell(y, 1463 - 140 * np.sin(phase), 175)
     return mix(color, "ffffff", np.minimum(1, light) * smooth(0, 0.74, c))
 
@@ -152,18 +164,25 @@ def lock(model, name, points, **options):
         shade += 0.46 * smooth(412, 605, y) * smooth(803, 679, y)
     if name == "Centre underlock":
         shade += 0.42
-    color = mix("fcf6fa", "a993bf", np.minimum(1, shade))
+    color = mix("fdf9ff", "b09ac9", np.minimum(1, shade))
     color = mix(color, part.colors.reshape(grid.shape), 0.13)
     color = mix(color, "fffaff", smooth(385, 285, y) * 0.72)
     if name in {"Shoulder curl", "Long side curl", "Temple fall"}:
         color = mix(color, silk_planes(grid), smooth(455, 712, y) * 0.82)
     if model.group == "Fringe":
         lit = smooth(225, 385, y) * smooth(606, 478, y) * smooth(-0.3, 0.8, c)
-        color = mix(color, "f8f0fa", lit * 0.34)
+        # Leave a cooler half-tone either side of the white reflection.
+        shoulder = bell(y, 403 - 0.14 * abs(x), 76)
+        color = mix(color, "e1d8f3", lit * shoulder * 0.53)
+        cut = s + 0.26 + 0.15 * np.cos(7 * t + side)
+        length = bell(t, 0.73, 0.14)
+        line = smooth(0.11 * length + 0.04, 0.025, abs(cut)) * length * smooth(0.24, 0.77, c)
+        color = mix(color, "c3afdb", 0.59 * line)
+        color = mix(color, "ffffff", 0.8 * bell(cut, 0.17, 0.066) * length)
         color = parting(color, x, y, z)
     elif model.group == "Parting":
-        color = mix(color, "ae9bc6", 0.63 * smooth(0.18, 0.38, s) * smooth(0.87, 0.63, t))
-        color = mix(color, "291c30", smooth(0.933, 0.99, t) + smooth(0.061, 0, t))
+        color = mix(color, "c1afd6", 0.55 * smooth(0.18, 0.38, s) * smooth(0.87, 0.63, t))
+        color = mix(color, "685378", smooth(0.962, 0.997, t) + smooth(0.057, 0, t))
     part.colors[:] = color.reshape(-1, 3)
 
     # Draw on a meridian of the lock so the line follows the same bend and
@@ -179,9 +198,9 @@ def lock(model, name, points, **options):
         fade = smooth(293, 353, y[:, i]) * smooth(1, 0.85, t[:, 0])
     else:
         return
-    width = (0.98 + 0.33 * bell(y[:, i], 504, 125)) * fade
+    width = (0.73 + 0.29 * bell(y[:, i], 504, 125)) * fade
     path = np.column_stack((grid[:, i], width))[width > 0.025]
-    model.stroke("Hairline", path, "46303f", Finish.INK, n=6, steps=1)
+    model.stroke("Hairline", path, "816994", Finish.INK, n=6, steps=1)
 
 
 def nape_locks(model, side):
@@ -310,9 +329,9 @@ def ear_locks(model, side):
             (247, 457, -79 if pinned else 114, 12, 7, 48),
             (294, 573 if pinned else 514, -185 if pinned else 103, 10, 5, 39),
             (345, 624 if pinned else 559, -232 if pinned else 95, 8, 5, 37),
-            (396, 646 if pinned else 579, -245 if pinned else 79, 5, 3, 31),
-            (433, 651 if pinned else 576, -244 if pinned else 66, 3, 2, 28),
-            (451, 640 if pinned else 568, -241 if pinned else 60, 0.08, 0.08, 26),
+            (384, 645 if pinned else 583, -242 if pinned else 79, 5, 3, 31),
+            (415, 650 if pinned else 583, -240 if pinned else 66, 2.6, 1.8, 28),
+            (436, 645 if pinned else 574, -236 if pinned else 60, 0.08, 0.08, 26),
         ],
     )
     wave(
@@ -334,22 +353,22 @@ def ear_locks(model, side):
             (161, 401, -102, 0.1, 0.1, 65),
             (216, 509, -145, 16, 9, 57),
             (256, 598, -182, 26, 14, 51),
-            (301, 685, -154, 27, 14, 55),
-            (357, 735, -118, 22, 11, 51),
-            (416, 763, -98, 14, 7, 50),
-            (458, 766, -86, 9, 4, 55),
-            (491, 748, -83, 5, 3, 61),
-            (502, 714, -88, 0.1, 0.1, 64),
+            (292, 683, -154, 26, 13, 55),
+            (336, 742, -118, 22, 10, 51),
+            (377, 777, -98, 14, 7, 50),
+            (413, 786, -86, 7, 4, 55),
+            (443, 777, -83, 3.7, 2.5, 61),
+            (460, 756, -88, 0.1, 0.1, 64),
         ]
     else:
         curl = [
             (158, 423, -112, 0.1, 0.1, 62),
             (210, 524, -144, 18, 10, 62),
             (253, 605, -171, 24, 12, 66),
-            (298, 676, -137, 26, 12, 65),
-            (352, 727, -81, 20, 10, 61),
-            (415, 746, -42, 11, 6, 53),
-            (455, 743, -22, 6, 3, 50),
-            (480, 723, -12, 0.1, 0.1, 41),
+            (292, 680, -137, 27, 12, 65),
+            (333, 738, -81, 20, 9, 61),
+            (380, 773, -42, 12, 5, 53),
+            (417, 785, -22, 4.5, 2.8, 50),
+            (451, 780, -12, 0.1, 0.1, 41),
         ]
     wave("Wind curl", curl)

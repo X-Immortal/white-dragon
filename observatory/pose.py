@@ -44,6 +44,18 @@ def add_controls(joints):
         j.head = pivot + TURN @ (j.head - pivot)
         j.tip = pivot + TURN @ (j.tip - pivot)
     for side, mirror in SIDES:
+        # The short locks swing from the temples. The collar and wing
+        # support the long curls, leaving their lower sections free.
+        depth = 84 if side == "L" else -174
+        joints["Wisp." + side] = Joint(
+            "Head", mirror @ [221, 120, depth] * HEAD_SIZE, mirror @ [427, -78, depth] * HEAD_SIZE
+        )
+        joints["LockTip." + side] = Joint(
+            "Chest", mirror @ [185, -139, 142] * HEAD_SIZE, mirror @ [204, -393, 211] * HEAD_SIZE
+        )
+        pivot = mirror @ [488, -745, -308] * HEAD_SIZE
+        joints["SideWave." + side] = Joint("Chest", mirror @ [286, -166, -147] * HEAD_SIZE, pivot)
+        joints["WaveTip." + side] = Joint("SideWave." + side, pivot, mirror @ [592, -1330, -326] * HEAD_SIZE)
         elbow = mirror @ ELBOW_SHIFT
         wrist = mirror @ WRIST_SHIFT
         joints["Arm." + side].tip += elbow
@@ -288,6 +300,42 @@ def wrist_tassel(frames, joints):
         parent = turns
 
 
+def hair_motion(frames, head_angles):
+    # Leave the short fringe closest to the head. On the outer wave
+    # the second bend carries the motion below the wing a little later.
+    def lag(frequency, drag):
+        return np.array(list(damped(head_angles, frequency, drag))) - head_angles
+
+    fringe = lag(21, 0.51)
+    locks = lag(14, 0.46)
+    tips = lag(10, 0.42)
+    ends = lag(7.5, 0.49)
+    for i, f in enumerate(frames):
+        _, yaw, _ = head_angles[i]
+        pitch, turn, tilt = locks[i]
+        dip, sweep, roll = tips[i]
+        curl, trail, sway = ends[i]
+        f["Bangs"] = rot(0.32 * fringe[i, 0], 0, 0.96 * fringe[i, 1] - 0.57 * fringe[i, 2]) @ f["Bangs"]
+        f["Crest"] = rot(0.76 * pitch, 0, -1.24 * turn + 0.74 * tilt) @ f["Crest"]
+        f["Hair"] = rot(0.16 * dip, 0.09 * yaw, -0.21 * sweep + 0.13 * roll) @ f["Hair"]
+        f["Ends"] = rot(0.19 * curl, 0, 0.69 * (sweep - trail) + 0.41 * (sway - roll)) @ f["Ends"]
+        for side, k in (("L", 1), ("R", -1)):
+            # The knot on her right takes up some of the slack.
+            free = 1 if k == 1 else 0.78
+            f["Wisp." + side] = rot(0.5 * pitch, 0.8 * turn, 0.74 * tilt + k * 0.54 * pitch)
+            name = "Lock." + side
+            f[name] = rot(0.37 * pitch, 0, free * (0.83 * turn + 0.36 * tilt)) @ f[name]
+            f["LockTip." + side] = rot(
+                0.52 * dip, 0, free * (1.26 * sweep + 0.76 * roll + k * 0.34 * dip)
+            )
+            f["SideWave." + side] = rot(
+                0.11 * dip, 0, -0.33 * sweep + 0.19 * roll + k * (0.11 * dip + 0.45 * np.sin(2.4 * TIMES[i]))
+            )
+            f["WaveTip." + side] = rot(
+                0.16 * curl, 0, 0.74 * (sweep - trail) + 0.45 * (sway - roll) + k * 0.13 * curl
+            )
+
+
 def arrange(frames, joints):
     head_angles = np.array([glance(t) for t in TIMES])
     for f, t, head in zip(frames, TIMES, head_angles, strict=True):
@@ -306,6 +354,7 @@ def arrange(frames, joints):
             z=-0.68 + 0.67 * np.cos(t * 1.85) - 0.6 * lean - 0.3 * resting,
         )
     secondary(frames, joints, nod=head_angles)
+    hair_motion(frames, head_angles)
     # The pendant slides outside the long curl when she inclines her head.
     for f, t in zip(frames, TIMES, strict=True):
         parent = f["Chest"] @ f["Head"]

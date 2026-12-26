@@ -230,6 +230,10 @@ def build():
     rigging.animate(arm, frames)
     tailor(arm)
     starlight.light(frames, joints)
+    for bone in arm.data.bones:
+        if bone.name.startswith(("LockTip.", "Wisp.", "SideWave.", "WaveTip.")):
+            arm.data.collections["Hair and jewellery"].assign(bone)
+            arm.data.collections["Body"].unassign(bone)
     for name in ("Cuff.L", "Cuff.R", "Fold.L"):
         arm.data.collections["Sleeves"].assign(arm.data.bones[name])
         arm.data.collections["Body"].unassign(arm.data.bones[name])

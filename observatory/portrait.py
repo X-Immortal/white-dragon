@@ -92,12 +92,14 @@ def shade_fringe(ob):
     grid = rings(ob)
     x, y, _ = grid.reshape(-1, 3).T
     root = smooth(134, 22, abs(x)) * smooth(391, 272, y)
-    edge = 0.37 + 0.63 * look.read(ob.data, "Edge")
+    edge = 0.26 + 0.74 * look.read(ob.data, "Edge")
     # Separate the reflected sky on the bangs from the soft
     # glints at the shoulders.
     shine = look.read(ob.data, "Lustre") * smooth(413, 565, y[:, None])
     glint = silver.glints(grid).reshape(-1, 1)
     look.attr(ob.data, "Lustre", np.maximum(shine, glint))
+    if ob.name.startswith(("Brow", "Crossing", "Outer brow", "Temple filament", "Jaw wisp")):
+        edge *= 0.42
     if ob.name.startswith("Temple loop"):
         edge *= smooth(758, 622, y[:, None])
     look.attr(ob.data, "Edge", edge * (1 - root[:, None]) * silver.taper(grid))
@@ -246,11 +248,16 @@ def skin_weights(group, points, hand_edges=None):
     weights = binding.weights(group, points, hand_edges)
     x, y, z = points.T
     if group == "Fringe":
-        # The tips rest on the collar as the head turns.
+        # Slide the tips over the collar while keeping the roots on the head.
         contact = 0.73 * smooth(759, 953, y) * smooth(50, 140, z)
         if contact.any():
             weights = {joint: w * (1 - contact) for joint, w in weights.items()}
-            weights["Chest"] = contact
+            side = "L" if x.mean() > 0 else "R"
+            weights["LockTip." + side] = contact
+    elif group == "Back hair" and y.max() < 807 and abs(x.mean()) > 210:
+        side = "L" if x.mean() > 0 else "R"
+        free = smooth(239, 397, abs(x))
+        return {"Head": 1 - free, "Wisp." + side: free}
     elif group in {"Back hair", "Underlayer"}:
         # A wing folding over the back gathers the hair between the two spars.
         # Let the outer locks move furthest, fading to zero along the spine.
@@ -316,11 +323,11 @@ def curls(arm):
         (171, 564, -170, 1, 1, 45),
         (226, 656, -164, 19, 10, 50),
         (290, 759, -108, 29, 13, 40),
-        (358, 838, -77, 29, 11, 34),
-        (431, 879, -76, 20, 9, 32),
-        (492, 886, -97, 12, 6, 33),
-        (534, 868, -116, 6, 4, 40),
-        (548, 838, -132, 0.05, 0.05, 56),
+        (338, 829, -77, 23, 10, 34),
+        (394, 864, -76, 15, 8, 32),
+        (437, 875, -97, 9, 5, 33),
+        (471, 869, -116, 4, 3, 40),
+        (491, 854, -132, 0.05, 0.05, 56),
     ]
     loose_ribbon = [
         (173, 557, -125, 0.1, 0.1, 42),
@@ -408,5 +415,16 @@ def curls(arm):
         side = "L" if p[:, 0].mean() > 0 else "R"
         t = smooth(658, 972, p[:, 1])
         lock = 0.32 * np.sin(np.pi * t) + 0.042 * t
-        rigging.skin(obj, arm, {"Head": (1 - t) * (1 - lock), "Lock." + side: lock, "Chest": t * (1 - lock)})
+        # Let the long outer waves flex below the wing roots.
+        free = smooth(1240, 1690, p[:, 1])
+        rigging.skin(
+            obj,
+            arm,
+            {
+                "Head": (1 - t) * (1 - lock),
+                "Lock." + side: lock,
+                "SideWave." + side: t * (1 - lock) * (1 - free),
+                "WaveTip." + side: (1 - lock) * free,
+            },
+        )
         look.outline(obj, part.group, ink)
