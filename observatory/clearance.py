@@ -180,6 +180,7 @@ def verify(scene):
         *product(objects("Tassel"), hair + objects("Ears")),
         *product(objects("Ears"), locks),
         *product(lashes, locks),
+        *((o, o) for o in lashes if o.name.startswith("Wing")),
         *((head, o) for o in [*lashes, bpy.data.objects["Smile"]]),
         *product(ribbons, hair),
         *product(objects("Parting"), objects("Horns")),

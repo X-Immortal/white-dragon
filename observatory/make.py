@@ -81,6 +81,10 @@ def body():
             p -= smooth(-22, 38, extent)[:, None] * ((delta - extent[:, None] * axis) * 0.51 + axis * 37)
             q = p * [1, -1, 1] + [0, 600, 0]
             q[:, 0] *= np.sign(studio.vertices(obj)[:, 0])
+            # Set the throat behind the jaw, returning to the collar at full width.
+            throat = smooth(794, 721, q[:, 1])
+            q[:, 0] *= 1 - 0.092 * throat
+            q[:, 2] -= (9 + 24 * smooth(-55, 83, q[:, 2])) * throat
             obj.data.vertices.foreach_set(
                 "co", (studio.metric(q) - np.array(obj.location)).astype("f").ravel()
             )
