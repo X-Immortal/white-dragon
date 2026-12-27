@@ -13,7 +13,7 @@ SLEEVE_ORIGIN = ELBOW + ELBOW_SHIFT
 CUFF_OFFSET = 0.57 * LOWER
 HAND_SIZE = 1.105
 HEAD_SIZE = 1.097
-PIN_SHIFT = np.array([-9, -12, 48])
+PIN_SHIFT = np.array([-4, -12, 43])
 # Set the clasp on the outer edge, where the tassel can hang past the palm.
 BRACELET = axes(FLIP @ LOWER, [0, 0, 1])
 TURN = BRACELET @ rot(y=108) @ BRACELET.T

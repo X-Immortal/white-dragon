@@ -13,7 +13,7 @@ import hair
 import horns
 from export import linear
 from face import SECTIONS, eye_height, upper
-from mesh import Sculpture, bell, mix, profile, rgb, smooth, xyz
+from mesh import Finish, Sculpture, bell, mix, profile, rgb, smooth, xyz
 
 
 def fringe(model):
@@ -247,6 +247,21 @@ def temples(model, side):
         ],
         steps=10,
     )
+    # Slip behind the cheek frame and cover the join at the root of the ear.
+    lock(
+        "Temple underlock",
+        [
+            (177, 422, 33, 1, 1, 61),
+            (231 if pinned else 222, 509, 31, 28, 10, 66),
+            (251 if pinned else 235, 572, 29 if pinned else 19, 32, 14, 72),
+            (241 if pinned else 237, 623, 39 if pinned else 17, 30, 12, 71),
+            (232 if pinned else 229, 678, 28 if pinned else 10, 31, 13, 74),
+            (213, 731, 24 if pinned else 8, 24, 10, 70),
+            (195, 772, 39 if pinned else 31, 12, 6, 64),
+            (185, 796, 58, 0.1, 0.1, 60),
+        ],
+        tone=0.3,
+    )
     lock(
         "Shoulder fibre",
         [
@@ -284,9 +299,9 @@ def temples(model, side):
                 (154, 327, 94, 0.1, 0.1, 48),
                 (212, 419, 83, 24, 13, 54),
                 (248, 493, 72, 36, 16, 57),
-                (275, 570, 60, 37, 18, 55),
-                (286, 645, 52, 34, 17, 49),
-                (273, 719, 40, 26, 13, 34),
+                (258, 570, 60, 31, 16, 55),
+                (259, 645, 52, 29, 16, 49),
+                (258, 719, 40, 24, 13, 34),
                 (276, 780, 17, 16, 8, 27),
                 (297, 822, -8, 7, 4, 19),
                 (335, 841, -28, 0.1, 0.1, 10),
@@ -396,11 +411,14 @@ def side_waves(model):
             "Ear curtain",
             [
                 (157 * side, 344, -85, 1, 1, 69 * side),
-                (215 * side, 490, -90, 42, 30, 59 * side),
-                (239 * side, 615, -135, 51, 35, 45 * side),
-                (262 * side, 692, -133, 45, 24, 40 * side),
-                (291 * side, 763, -118, 39, 20, 34 * side),
-                (333 * side, 836, -135, 30, 15, 39 * side),
+                (214 * side, 483, -46, 57, 19, 81 * side),
+                (219 * side, 536, -57, 68, 23, 72 * side),
+                (219 * side, 591, -91, 61, 21, 52 * side),
+                (221 * side, 644, -93, 58, 25, 47 * side),
+                (220 * side, 677, -89, 55, 23, 48 * side),
+                (207 * side, 726, -55, 61, 17, 71 * side),
+                (211 * side, 777, -101, 47, 16, 52 * side),
+                (292 * side, 855, -152, 30, 15, 39 * side),
                 (362 * side, 912, -166, 12, 7, 45 * side),
                 (349 * side, 991, -194, 0.1, 0.1, 54 * side),
             ],
@@ -449,12 +467,95 @@ def crown(model):
     horns.horn(model, rings[:, [0, 3, 4, 5]], -1, "R")
 
 
+def ears(model):
+    # Half breadth, upper and lower edges, sweep towards the back of the head.
+    sections = [
+        (134, 614, 652, 20),
+        (157, 606, 670, 12),
+        (180, 599, 676, 0),
+        (205, 593, 672, -14),
+        (228, 588, 662, -31),
+        (261, 583, 646, -58),
+        (294, 585, 631, -86),
+        (329, 596, 617, -119),
+        (349, 603, 609, -137),
+        (353, 605, 607, -140),
+        (354, 605.74, 605.86, -141),
+    ]
+    u = np.unique(np.r_[np.linspace(134, 354, 45), [r[0] for r in sections], 270, 272, 298, 300])[:, None]
+    # Set the cross sections on the slant of the fold inside the ear.
+    rim = np.array(
+        [
+            (0, -2),
+            (0.016, 2.5),
+            (0.055, 5.2),
+            (0.126, 6),
+            (0.162, 3),
+            (0.19, 0),
+            (0.216, -2),
+            (0.263, -6),
+            (0.347, -9),
+            (0.46, -10),
+            (0.58, -9),
+            (0.668, -5.5),
+            (0.718, -1.8),
+            (0.74, 0),
+            (0.781, 2),
+            (0.85, 3.5),
+            (0.94, 3),
+            (0.98, 0.4),
+            (1, -3),
+            (0.953, -8.5),
+            (0.81, -13),
+            (0.56, -17),
+            (0.28, -15),
+            (0.08, -9),
+        ]
+    )
+    t, relief = rim.T
+    slant = (0.46 - t) * 48 * smooth(196, 259, u) * smooth(352, 294, u)
+    x = u + slant
+    top, bottom, sweep = np.moveaxis(profile(sections, x), -1, 0)
+    height = bottom - top
+
+    # Raise the helix above the bowl. Both edges converge just before the tip.
+    inside = np.arange(len(t)) < t.argmax()
+    hollow = inside & (t >= 0.19) & (t <= 0.74)
+    bowl = inside * smooth(0.162, 0.25, t) * smooth(0.781, 0.65, t)
+    closing = smooth(257, 345, x)
+    edge = 0.19 + 0.105 * bell(x, 214, 36) + 0.196 * closing
+    seam = 0.74 - 0.29 * closing
+    opening = edge + (t - 0.19) * (seam - edge) / 0.55
+    outside = np.where(t < 0.19, t * edge / 0.19, 1 - (1 - t) * (1 - seam) / 0.26)
+    v = np.where(hollow, opening, np.where(inside, outside, t))
+    y = top + height * v
+    depth = sweep + (relief + 4.3 * bowl * smooth(267, 281, u)) * height / 76
+
+    # The inset has two small triangular planes inside a pale, continuous lip.
+    lip = mix("fff8f7", "ffe7e3", smooth(0.31, 0.93, v))
+    inner = mix("ecaebb", "d597a1", 0.44 * bell(u, 209, 43) + 0.52 * bell(t, 0.23, 0.21))
+    inner = mix(inner, "b76980", 0.87 * bell(u, 270, 2.2))
+    inner = mix(inner, "ffd9d7", smooth(270, 272, u))
+    inner = mix(inner, "df9fa7", 0.64 * smooth(299, 303, u))
+    inner = mix(inner, "8c4559", 0.97 * bell(t, 0.19, 0.025))
+    inner = mix(inner, "a05a6e", 0.79 * bell(t, 0.74, 0.023) * smooth(299, 236, u))
+    pigment = mix(lip, inner, hollow * smooth(333, 317, x))
+    pigment = mix(pigment, "ebb9bf", ~inside * 0.62)
+
+    model.group = "Ears"
+    for side, name in [(1, "L"), (-1, "R")]:
+        model.surface(
+            f"Auricle · {name}", xyz(side * x, y, depth), pigment, Finish.SKIN, loop=True, reverse=side > 0
+        )
+
+
 def comb():
     model = Sculpture()
     fringe(model)
     crown(model)
     side_waves(model)
-    for group in ("Fringe", "Parting", "Horns"):
+    ears(model)
+    for group in ("Fringe", "Parting", "Horns", "Ears"):
         for obj in list(bpy.data.collections[group].objects):
             bpy.data.objects.remove(obj, do_unlink=True)
     for part in model.parts:
