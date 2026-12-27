@@ -149,8 +149,8 @@ def body():
         graph.links.remove(shade.inputs[0].links[0])
         shade.inputs[0].default_value = 0
     portrait.curls(arm)
-    acting.mouth(arm, face)
-    head.fit_face()
+    head.fit_face(face.eyes[1]["Smile"])
+    head.mouth(arm, face)
     return scene, arm, joints
 
 
@@ -193,7 +193,7 @@ def proportions():
                 continue
             center = min(centers, key=lambda c: np.linalg.norm(np.array(ob.location) - c))
             if group == "Pearl knot":
-                turn = Matrix.Rotation(np.deg2rad(19), 4, "Z")
+                turn = Matrix.Rotation(np.deg2rad(8), 4, "Z")
                 ob.data.transform(turn)
                 ob.location = center + np.asarray(turn.to_3x3()) @ (np.array(ob.location) - center)
             scale(ob, center, 1.13 if group == "Sash" else 1.015)

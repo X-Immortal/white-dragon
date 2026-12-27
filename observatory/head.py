@@ -1,17 +1,19 @@
 """Shape the observatory portrait in the drawing's coordinates before binding."""
 
+import acting
 import bpy
 import look
 import numpy as np
 import portrait
+import rigging
 import silver
 import studio
 
 import hair
 import horns
 from export import linear
-from face import eye_height, skin_depth, upper
-from mesh import Sculpture, bell, mix, smooth
+from face import eye_height, upper
+from mesh import Sculpture, bell, mix, rgb, smooth, xyz
 
 
 def fringe(model):
@@ -153,7 +155,7 @@ def temples(model, side):
         thin=True,
     )
     # Follow the temple behind the raised outer lashes on the free side.
-    recess = 27 if side > 0 else 0
+    recess = 16 if side > 0 else 0
     lock(
         "Cheek frame",
         [
@@ -162,22 +164,22 @@ def temples(model, side):
             (131, 287, 172, 48, 21, 26),
             (169, 375, 167, 47, 18, 32),
             (177, 466, 148 - 0.2 * recess, 50, 19, 41),
-            (190, 552, 108 - recess, 45, 17, 51),
-            (184, 610, 105 - 0.7 * recess, 33, 14, 48),
-            (168, 653 - 7 * side, 129, 16, 8, 41),
-            (151, 677 - 9 * side, 151, 8, 4.6, 34),
-            (132, 691 - 11 * side, 168, 3.5, 2.5, 30),
-            (111 + 6 * side, 698 - 13 * side, 180, 0.06, 0.06, 28),
+            (195, 552, 96 - recess, 43, 17, 51),
+            (189, 610, 91 - 0.7 * recess, 33, 14, 48),
+            (169, 653 - 7 * side, 112, 16, 8, 41),
+            (151, 677 - 9 * side, 134, 8, 4.6, 34),
+            (132, 691 - 11 * side, 150, 3.5, 2.5, 30),
+            (114 + 6 * side, 698 - 13 * side, 159, 0.06, 0.06, 28),
         ],
     )
     lock(
         "Temple filament",
         [
             (154, 353, 166, 0.1, 0.1, 24),
-            (168, 465, 176, 8, 4, 36),
-            (190, 566, 156, 8, 4, 34),
-            (169, 631, 188, 5, 3, 32),
-            (132, 665, 186, 0.1, 0.1, 27),
+            (178, 465, 155, 7.6, 4, 36),
+            (195, 566, 124, 7.4, 4, 34),
+            (176, 631, 138, 5, 3, 32),
+            (138, 664, 157, 0.1, 0.1, 27),
         ],
         thin=True,
     )
@@ -192,11 +194,11 @@ def temples(model, side):
             (180, 352, 109, 50, 25, 40),
             (222, 472, 76, 53, 21, 58),
             (216, 597, 82, 48, 23, 60),
-            (201, 675, 103, 40, 17, 46),
-            (184 if pinned else 175, 731, 130, 26, 11, 45),
-            (151 if pinned else 140, 768, 148, 13, 6, 43),
-            (118 if pinned else 107, 786, 158, 4.8, 3, 48),
-            (89 if pinned else 80, 791 if pinned else 780, 163, 0.1, 0.1, 55),
+            (201, 675, 94, 40, 17, 46),
+            (184 if pinned else 175, 731, 106, 26, 11, 45),
+            (151 if pinned else 140, 768, 113, 13, 6, 43),
+            (118 if pinned else 107, 786, 118, 4.8, 3, 48),
+            (89 if pinned else 80, 791 if pinned else 780, 122, 0.1, 0.1, 55),
         ],
         tone=0.12,
     )
@@ -204,31 +206,31 @@ def temples(model, side):
         "Jaw wisp",
         [
             (205, 524, 119, 0.1, 0.1, 55),
-            (208, 609, 134, 9, 5, 46),
-            (197, 675, 153, 10, 4, 36),
-            (172, 732, 176, 6, 3, 26),
-            (145, 761, 182, 2.7, 2, 19),
-            (117 if pinned else 123, 774 if pinned else 767, 180, 0.1, 0.1, 13),
+            (213, 609, 111, 9, 5, 46),
+            (201, 675, 125, 10, 4, 36),
+            (175, 732, 134, 6, 3, 26),
+            (145, 761, 132, 2.7, 2, 19),
+            (117 if pinned else 123, 774 if pinned else 767, 127, 0.1, 0.1, 13),
         ],
         thin=True,
         steps=10,
     )
     loose = [
         (226, 648, 66, 43, 21, 54),
-        (211, 715, 102, 39, 18, 47),
-        (178, 782, 141, 31, 14, 35),
-        (169, 842, 161, 24, 11, 27),
-        (183, 894, 172, 16, 8, 25),
+        (211, 715, 87, 39, 18, 47),
+        (178, 782, 109, 31, 14, 35),
+        (169, 842, 138, 24, 11, 27),
+        (183, 894, 166, 16, 8, 25),
         (207, 930, 183, 10, 5, 18),
         (232, 947, 189, 4.5, 2.6, 13),
         (258, 948, 187, 0.1, 0.1, 12),
     ]
     tucked = [
         (221, 651, 79, 36, 17, 58),
-        (192, 724, 121, 36, 17, 45),
-        (157, 798, 149, 29, 13, 34),
-        (140, 857, 175, 23, 11, 23),
-        (138, 913, 202, 14, 7, 18),
+        (192, 724, 92, 36, 17, 45),
+        (157, 798, 111, 29, 13, 34),
+        (140, 857, 143, 23, 11, 23),
+        (138, 913, 191, 14, 7, 18),
         (149, 955, 219, 9, 4.5, 19),
         (166, 983, 227, 4, 2, 23),
         (188, 1001, 230, 0.08, 0.08, 28),
@@ -248,10 +250,10 @@ def temples(model, side):
         "Shoulder fibre",
         [
             (211, 588, 80, 0.1, 0.1, 54),
-            (216, 671, 95, 10, 5, 46),
-            (189, 741, 143, 13, 6, 38),
-            (152, 807, 176, 11, 5, 30),
-            (119 if pinned else 146, 878, 197, 8, 4, 25),
+            (216, 671, 90, 10, 5, 46),
+            (189, 741, 112, 13, 6, 38),
+            (152, 807, 127, 11, 5, 30),
+            (119 if pinned else 146, 878, 165, 8, 4, 25),
             (107 if pinned else 158, 923, 217 if pinned else 202, 5, 2, 18),
             (120 if pinned else 195, 973 if pinned else 960, 235 if pinned else 191, 0.06, 0.06, 12),
         ],
@@ -263,11 +265,11 @@ def temples(model, side):
         [
             (210, 459, 98, 0.1, 0.1, 52),
             (231, 550, 96, 8, 5, 52),
-            (233 if pinned else 245, 643, 103, 11, 5, 48),
-            (218 if pinned else 238, 721, 132, 9, 4, 39),
-            (207, 796, 145, 8, 4, 34),
-            (178 if pinned else 201, 854, 155, 6, 4, 27),
-            (174 if pinned else 218, 901, 164, 4, 3, 28),
+            (233 if pinned else 245, 643, 97, 11, 5, 48),
+            (218 if pinned else 238, 721, 107, 9, 4, 39),
+            (207, 796, 121, 8, 4, 34),
+            (178 if pinned else 201, 854, 139, 6, 4, 27),
+            (174 if pinned else 218, 901, 160, 4, 3, 28),
             (188 if pinned else 242, 933 if pinned else 915, 162 if pinned else 145, 0.08, 0.08, 24),
         ],
         thin=True,
@@ -470,7 +472,7 @@ def iris():
         x, y, _ = studio.vertices(obj).T
         side = np.sign(x.mean())
         u = abs(x)
-        center = 92.45 + 0.4 * side
+        center = 93.4 + 0.4 * side
         dx = x - side * center
         dy = y - eye_height(center, 598.9, side)
         lid = y - eye_height(u, upper(u), side)
@@ -478,38 +480,38 @@ def iris():
         white = mix(white, "ca7c85", 0.56 * smooth(62, 49, u) + 0.34 * smooth(138, 156, u))
 
         # The iris stays cool under the upper lid and fades to lilac at the lower rim.
-        r = np.hypot(dx / 31.35, (dy + 1.8) / 31.65)
-        iris = mix("493964", "afa6e9", smooth(-16, 7, dy))
+        r = np.hypot(dx / 30.62, (dy + 1.4) / 32.1)
+        iris = mix("493467", "a395ed", smooth(-16, 7, dy))
         iris = mix(iris, "392741", 0.43 * smooth(11, 0, lid))
         arc = dy - 0.014 * (dx + 3.5) ** 2
-        pool = mix("bdb3ee", "f1e6fc", smooth(-1, 24, dy))
+        pool = mix("b29efc", "ece6ff", smooth(-1, 24, dy))
         iris = mix(iris, pool, smooth(-2, 2.2, arc))
-        iris = mix(iris, "77659f", 0.36 * bell(r, 0.864, 0.097))
-        iris = mix(iris, "dedcfe", 0.7 * bell(r, 0.77, 0.042) * bell(dy, 14, 8))
+        iris = mix(iris, "70559d", 0.46 * bell(r, 0.864, 0.097))
+        iris = mix(iris, "f1edff", 0.83 * bell(r, 0.745, 0.048) * bell(dy, 14, 9))
         iris = mix(iris, "f8ecff", 0.56 * bell(dx, -3, 12.6) * bell(dy, 21.2, 4.6))
         # Interrupt the crescent with short, irregular reflections.
         angle = np.arctan2(dx, dy)
         glints = np.cos(22 * angle + 1.35 * np.sin(7 * angle))
         facets = smooth(-0.24, 0.9, glints) * bell(r, 0.69, 0.109) * smooth(0, 17, dy)
-        iris = mix(iris, "f7f2ff", 0.32 * facets)
+        iris = mix(iris, "fff6ff", 0.63 * facets)
         rim = mix("3c2c4b", "ad88ab", smooth(1, 26, dy))
         iris = mix(iris, rim, smooth(0.902, 0.981, r))
         pigment = mix(white, iris, smooth(1.03, 0.977, r))
         pigment = mix(pigment, "392037", 0.48 * smooth(4, 0, lid))
 
         # A vertical pupil with a lilac reflection at the bottom.
-        pupil = np.hypot(dx / 4.73, dy / 6.76)
+        pupil = np.hypot(dx / 5.04, (dy + 0.68) / 7.53)
         pigment = mix(pigment, "655194", 0.44 * bell(pupil, 0, 1.55))
-        core = mix("22142f", "624581", smooth(-5, 6, dy))
+        core = mix("2b173d", "7251a8", smooth(-5, 6, dy))
         pigment = mix(pigment, core, smooth(1.11, 0.88, pupil))
         pigment = mix(pigment, "d5b9ed", 0.68 * bell(dx, 0.56, 2.34) * bell(dy, 3.2, 2.47))
 
         # Place the catchlights below the lash and on the same side in both eyes.
         for cx, cy, rx, ry, slope, strength in (
-            (-7.85, -5.85, 3.72, 2.85, 0.33, 0.97),
-            (-13.4, -3.4, 1.22, 1.3, 0, 0.81),
-            (25.3, 9.6, 3.29, 1.39, -0.52, 0.85),
-            (20.2, 14.9, 1.21, 0.99, 0, 0.84),
+            (-8.43, -5.52, 3.72, 3.33, 0.27, 0.99),
+            (-14.8, -3.6, 1.68, 1.51, -0.18, 0.85),
+            (25.1, 9.6, 3.94, 1.61, -0.52, 0.91),
+            (20.2, 14.9, 1.47, 1.21, 0, 0.91),
         ):
             light = np.hypot((dx - cx) / rx, (dy - cy - slope * (dx - cx)) / ry)
             pigment = mix(pigment, "fffaff", strength * smooth(1.27, 0.61, light))
@@ -518,11 +520,12 @@ def iris():
 
 def complexion(obj):
     x, y, z = studio.vertices(obj).T
-    base = look.read(obj.data)
+    blush = bell(abs(x), 105, 55) * bell(y, 641, 37) * smooth(25, 84, z)
+    base = mix(look.read(obj.data), linear(rgb("ffebe5")), 0.38 * blush)
     bridge = smooth(26, 11, abs(x)) * smooth(631, 642, y) * smooth(687, 674, y) * (z > 0)
     skin = mix("fff2ef", "f8c0bf", 0.17 * bell(x, 0, 22) * bell(y, 660, 14))
-    tip = np.hypot((x - 1 + 0.15 * (y - 654)) / 5.1, (y - 654) / 5.9)
-    color = linear(skin) + smooth(1.45, 0.57, tip)[:, None] * (0.32, 0.41, 0.44)
+    tip = np.hypot((x - 0.8 + 0.19 * (y - 654)) / 3.2, (y - 654) / 3.8)
+    color = linear(skin) + smooth(1.45, 0.57, tip)[:, None] * (0.26, 0.35, 0.37)
     mark = bell(x, -0.4 + 0.15 * (y - 665), 2.14) * bell(y, 665, 2.6)
     paint = mix(base, mix(color, (0.54, 0.16, 0.21), 0.55 * mark), bridge)
     # Place the glint just below the relaxed lip.
@@ -533,49 +536,146 @@ def complexion(obj):
 def face_contour(points):
     x, y, z = points.T
     eye = smooth(375, 523, y) * smooth(679, 628, y)
-    cheek = smooth(628, 665, y)
-    jaw = smooth(675, 734, y) - 0.34 * smooth(741, 784, y)
-    x *= 1 - 0.032 * eye - 0.04 * cheek - 0.05 * jaw
+    cheek = smooth(626, 683, y)
+    jaw = smooth(677, 740, y) - 0.57 * smooth(732, 782, y)
+    x *= 1 - 0.032 * eye - 0.014 * cheek - 0.066 * jaw
 
-    # Both the lip seam and the skin follow the same profile.
-    z -= (4.5 * bell(y, 665, 17) + 2.2 * bell(y, 717, 11)) * bell(x, 0, 26) * smooth(128, 172, z)
+    # Ease the lower orbit into the cheek and flatten the plane below the nose.
+    front = smooth(70, 154, z)
+    socket = bell(abs(x), 93, 51) * bell(y, 607, 56)
+    bridge = bell(x, 0, 33) * bell(y, 666, 18)
+    lips = bell(x, 0, 62) * bell(y, 709, 35)
+    z += front * (6.2 * socket - 9 * bridge - 14.6 * lips - 4.2 * bell(x, 0, 48) * bell(y, 737, 13))
     y -= 5.5 * bell(x, 0, 34) * bell(y, 657, 28) * smooth(135, 188, z)
     corner = smooth(109, 154, abs(x)) * bell(y, 584, 66)
-    y -= (2.7 + 0.072 * (y - 598) - 6.9 * corner) * eye
+    y -= (2.7 + 0.074 * (y - 598) - 7.62 * corner) * eye
     y -= 0.174 * np.maximum(y - 654, 0)
 
-
-def lips(points, shape):
-    x, y, z = points.T
-    width = np.max(abs(x))
-    u = x * (0.65 + 0.12 * smooth(22, 40, width))
-    v = y - 4
-    t = abs(x) / width
-    if shape == "Basis":
-        # Break the ink at the centre only where the lips meet.
-        seam = 714.3 + 0.88 * t**2 - 0.43 * bell(t, 0.52, 0.28)
-        v = seam + (v - seam) * (0.03 + 1.17 * smooth(0.14, 0.56, t))
-    elif shape in ("Smile", "Laugh"):
-        v += 1.94 * t**2
-        if shape == "Laugh":
-            v += (v - 713) * 0.13 * (1 - t**2)
-    z += skin_depth(u, v) - skin_depth(x, y)
-    x[:] = u
-    y[:] = v
+    amount = front * smooth(668, 690, y) * smooth(742, 719, y) * smooth(110, 79, abs(x))
+    region = amount > 0
+    z[region] += amount[region] * (lip_depth(x[region], y[region]) - z[region])
 
 
-def lashes(points, upper_lash):
+# The seam follows the same cross-section as the skin, including in profile.
+LIP_CURVE = 0.0055
+
+
+def lip_depth(x, y):
+    line = 199.45 - 0.69 * (y - 703) + 0.78 * bell(y, 702, 3.4) - 0.36 * bell(y, 710, 4)
+    return line - LIP_CURVE * x**2
+
+
+def profile_keys(arm, obj, rest, shapes):
+    # Slide the line over the near cheek when foreshortening would bury it in the outline.
+    # For z = z0 - k*x² the depth change is -2*k*x*shift - k*shift².
+    reach = 45
+    base = rest.reshape(-1, 3)
+    keys = obj.data.shape_keys
+
+    def key(name, dx, dz):
+        block = obj.shape_key_add(name=name, from_mix=False)
+        block.slider_min = -1
+        points = base + xyz(dx, 0, dz)
+        block.data.foreach_set("co", studio.metric(points).astype("f").ravel())
+        return block.driver_add("value").driver
+
+    def source(driver, name, owner, path):
+        variable = driver.variables.new()
+        variable.name = name
+        target = variable.targets[0]
+        target.id_type = owner.id_type
+        target.id = owner
+        target.data_path = path
+
+    # Camera Z dotted with the posed head's lateral axis. Both are unit vectors.
+    turn = key("Profile", reach, -2 * LIP_CURVE * reach * base[:, 0])
+    for i, axis in enumerate("xyz"):
+        source(turn, "c" + axis, bpy.context.scene, f"camera.matrix_world[2][{i}]")
+        source(turn, "h" + axis, arm, f'pose.bones["Head"].matrix[0][{i}]')
+    dot = "(cx*hx+cy*hy+cz*hz)"
+    turn.expression = f"pow(max(0, ({dot}-0.36)/0.64),2)-pow(max(0, (-{dot}-0.36)/0.64),2)"
+
+    depth = key("ProfileDepth", 0, -LIP_CURVE * reach**2)
+    source(depth, "turn", keys, 'key_blocks["Profile"].value')
+    depth.expression = "turn*turn"
+    for name, delta in shapes.items():
+        driver = key("Profile" + name, 0, -2 * LIP_CURVE * reach * delta[:, 0])
+        source(driver, "turn", keys, 'key_blocks["Profile"].value')
+        source(driver, "weight", keys, f'key_blocks["{name}"].value')
+        driver.expression = "turn*weight"
+
+
+def mouth(arm, face):
+    # The same rows form the lip seam, teeth, warm interior and tongue in every pose.
+    u = np.linspace(-1, 1, 65)[None, :]
+    t = abs(u)
+    center = 1.0001 - u * u
+    # The upper teeth catch a narrow strip of light, with two short tips near the corners.
+    teeth = 0.076 * smooth(0.96, 0.51, t) + 0.157 * smooth(0.151, 0.032, abs(t - 0.716))
+    tongue = 0.385 + 0.39 * (u + 0.07) ** 2
+    rows = np.stack(
+        np.broadcast_arrays(
+            0, 0.02, 0.04, 0.04 + teeth, 0.066 + teeth, 0.31, tongue - 0.021, tongue, 0.85, 0.96, 1
+        )
+    )[:, 0]
+    colors = [
+        "623343",
+        "53263b",
+        "ffe6dc",
+        "fff1e2",
+        "542f3e",
+        "64323d",
+        "80414b",
+        "e48981",
+        "f2a596",
+        "ea978e",
+        "99535a",
+    ]
+    pigment = np.array([rgb(c) for c in colors])[:, None, :]
+    shade = mix(pigment, "713642", smooth(0.55, 0.96, t))
+    paint = linear(np.vstack([mix("784354", "662943", t), shade, mix("af6261", "813849", t)]))
+
+    def seam(width, lift, gap, slope, *, split=0):
+        x = width * u
+        edge = center**0.62
+        # One corner catches first. Taper each end and leave a break in the closed line.
+        middle = 703.65 - lift * (u * u + 0.046 * np.sin(4.3 * u)) + slope * u
+        ink = (1.53 + 0.71 * t) * edge
+        if split:
+            ink *= 0.012 + 0.988 * smooth(split * 0.35, split, abs(u + 0.09))
+        opening = gap * center**0.94
+        top = middle - 0.34 * opening - 0.33 * ink
+        y = np.vstack([top - 0.57 * ink, top + rows * (opening + ink * 0.08), top + opening + 0.44 * ink])
+        return xyz(x, y, lip_depth(x, y) + 2.08)
+
+    rest = seam(14.6, -0.6, 0, -0.22, split=0.52)
+    targets = {
+        "Part": seam(19, -0.7, 16.8, -0.22),
+        "Smile": seam(35, 7.3, 0, -1.11, split=0.31),
+        "Laugh": seam(33.7, 8.88, 29.8, -1.18),
+        "Breathe": seam(13, -0.34, 13, 0.12),
+        "Purse": seam(7.6, 0.22, 8.6, 0.14),
+    }
+    shapes = {name: (surface - rest).reshape(-1, 3) for name, surface in targets.items()}
+    obj = acting.bind_mouth(arm, face, rest, paint, shapes)
+    profile_keys(arm, obj, rest, shapes)
+
+
+def lashes(points, name):
     x, y, z = points.T
     u = abs(x)
-    if upper_lash:
-        # Follow the bulge of the lid between the iris and the temple.
+    if name.startswith("Upper lash"):
         z += 4.05 * bell(u, 131, 26)
-        y += 2.56 * bell(y, 562, 11) + 1.18 * bell(u, 75, 23) * bell(y, 585, 14)
-    # Lift only the tip past the side lock so the root stays on the eyelid in profile.
-    wing = smooth(152, 174, u)
-    x -= np.sign(x) * 5.6 * wing
-    y -= 3.6 * wing
-    z += 54 * wing
+        y += 3.4 * bell(y, 562, 11) + 0.24 * bell(u, 75, 23) * bell(y, 585, 14)
+    elif name.startswith(("Lash tip", "Outer lash")):
+        end = smooth(u.min(), u.max(), u)
+        z += 3.4 * end
+        y -= 2.75 * end
+    # Taper the wing around the temple without doubling back in profile.
+    wing = smooth(148, 178, u)
+    x -= np.sign(x) * 8.2 * wing
+    y -= 3.3 * wing
+    z += 15.6 * wing
 
 
 def paint_face(obj, group):
@@ -585,10 +685,8 @@ def paint_face(obj, group):
         look.attr(obj.data, "Fire", np.zeros_like(pigment))
     elif obj.name == "Head":
         complexion(obj)
-    elif obj.name == "Smile":
-        look.attr(obj.data, "Portrait", mix(look.read(obj.data), (0.68, 0.17, 0.2), 0.114))
     elif group == "Eyelids" and not obj.name.startswith("Blush"):
-        line = look.read(obj.data) * (0.59, 0.48, 0.57)
+        line = look.read(obj.data) * (0.58, 0.58, 0.81)
         if obj.name.startswith("Wing"):
             x, y, _ = studio.vertices(obj).T
             depth = y - eye_height(abs(x), upper(abs(x)), np.sign(x))
@@ -598,7 +696,31 @@ def paint_face(obj, group):
         look.attr(obj.data, "Portrait", line)
 
 
-def fit_face():
+def cheek_lift(obj, smiles):
+    # Ease the outer canthus down as the cheek rises. The skin, lash line,
+    # iris and blush share a displacement field, even while the eye blinks.
+    base = studio.vertices(obj)
+    x, y, z = base.T
+    u = abs(x)
+    area = smooth(17, 54, u) * smooth(190, 160, u) * smooth(45, 85, z)
+    turn = (6.6 * smooth(61, 146, u) - 3.4) * smooth(510, 556, y) * smooth(655, 619, y)
+    cheek = bell(u, 106, 51) * smooth(690, 651, y)
+    rise = 4.6 * cheek * smooth(607, 637, y)
+    fullness = 2.7 * cheek * smooth(632, 655, y)
+    delta = xyz(0, area * (turn - rise), area * fullness)
+    if not np.any(delta):
+        return
+    if obj.data.shape_keys is None:
+        obj.shape_key_add(name="Basis", from_mix=False)
+    key = obj.shape_key_add(name="Cheek", from_mix=False)
+    points = studio.metric(base + delta) - np.asarray(obj.location)
+    key.data.foreach_set("co", points.astype("f").ravel())
+    rigging.keys(
+        obj.data.shape_keys, key.path_from_id("value"), smiles, np.arange(1, len(smiles) + 1), "Eyes"
+    )
+
+
+def fit_face(smiles):
     # Apply the same warp to the rest mesh and every expression, including
     # the corrective keys that keep the lids on the skin during a blink.
     for group in ("Face", "Eyes", "Eyelids"):
@@ -609,14 +731,17 @@ def fit_face():
             if keys:
                 layers.extend((key.name, key.data) for key in keys.key_blocks)
             origin = np.asarray(obj.location)
+            rest = studio.vertices(obj)
             for name, layer in layers:
                 coords = np.empty((len(layer), 3), "f")
                 layer.foreach_get("co", coords.ravel())
                 p = (coords + origin - studio.ORIGIN) @ studio.BASIS.T / studio.UNIT
-                if obj.name == "Smile":
-                    lips(p, name)
-                elif obj.name.startswith(("Upper lash", "Wing", "Outer lash")):
-                    lashes(p, obj.name.startswith("Upper lash"))
+                if name.startswith(("SmileBlink", "SmileLid")):
+                    # Carry the same deeper arc through the in-between lid corrections.
+                    p = rest + 1.22 * (p - rest)
+                if obj.name.startswith(("Upper lash", "Wing", "Outer lash", "Lash tip")):
+                    lashes(p, obj.name)
                 face_contour(p)
                 layer.foreach_set("co", (studio.metric(p) - origin).astype("f").ravel())
             obj.data.update()
+            cheek_lift(obj, smiles)

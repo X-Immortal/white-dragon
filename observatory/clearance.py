@@ -127,6 +127,25 @@ def check_sleeve(obj):
         bm.free()
 
 
+def check_profiles(scene, arm):
+    # A front view can hide the corner of a smile cutting through the cheek.
+    pair = (bpy.data.objects["Head"], bpy.data.objects["Smile"])
+    turn = pair[1].data.shape_keys.key_blocks["Profile"]
+    camera = scene.camera
+    original = camera.matrix_world.copy()
+    try:
+        for frame in (201, 307, 329, 350, 451, 481):
+            scene.frame_set(frame)
+            across = (arm.matrix_world @ arm.pose.bones["Head"].matrix).col[0].xyz.normalized()
+            for side in (-1, 1):
+                camera.rotation_euler = (side * across).to_track_quat("Z", "Y").to_euler()
+                check(frame, [pair], arm)
+                if abs(turn.value - side) > 0.0001:
+                    raise ValueError(f"Frame {frame}: expected profile {side}, got {turn.value}")
+    finally:
+        camera.matrix_world = original
+
+
 def verify(scene):
     sleeves = objects("Sleeves", "Sleeve knots")
     panels = [o for o in sleeves if o.name.startswith("Water sleeve.")]
@@ -169,6 +188,7 @@ def verify(scene):
         *product(locks, sleeves + objects("Arms", "Wings", "Silk")),
     ]
     arm = next(o for o in scene.objects if o.type == "ARMATURE")
+    check_profiles(scene, arm)
     keyframes = {scene.frame_start, scene.frame_end, *(marker.frame for marker in scene.timeline_markers)}
     frames = range(scene.frame_start, scene.frame_end + 1) if "--all" in sys.argv else sorted(keyframes)
     for frame in frames:

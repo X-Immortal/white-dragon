@@ -197,6 +197,10 @@ def mouth(arm, face):
         "Purse": (11, 8.63, 0.1, 0.66, 0.17),
     }
     shapes = {n: (mouth_surface(*p)[0] - rest).reshape(-1, 3) for n, p in choices.items()}
+    bind_mouth(arm, face, rest, paint, shapes)
+
+
+def bind_mouth(arm, face, rest, paint, shapes):
     mesh = bpy.data.meshes.new("Smile")
     grid = np.arange(rest.size // 3).reshape(rest.shape[:2])
     quads = np.stack([grid[:-1, :-1], grid[1:, :-1], grid[1:, 1:], grid[:-1, 1:]], -1).reshape(-1, 4)
@@ -209,3 +213,4 @@ def mouth(arm, face):
     obj.visible_shadow = False
     skin(obj, arm, {"Head": 1})
     morph(obj, shapes, face.mouth, "Mouth")
+    return obj
