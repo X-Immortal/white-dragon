@@ -1,11 +1,13 @@
 """The observatory's detached sleeves. Coordinates are in millimetres about each elbow."""
 
+import binding
 import bpy
 import look
 import numpy as np
 import rigging
 from numpy import cos, pi, sin
 from pose import CUFF_OFFSET, SLEEVE_ORIGIN
+from stance import fit_arm
 
 from arms import arm as upper_arm
 from export import UNIT, linear
@@ -19,6 +21,18 @@ OPENING = 40  # Last welded row at the top of the forearm.
 
 def elbow_space(drawing):
     return ((drawing - EYE_LINE) * DRAWING_AXES - SLEEVE_ORIGIN) * MM_PER_UNIT
+
+
+def fit_fastener(obj):
+    import studio
+    from portrait import set_points
+
+    # Seat the domed clasp on the front slope of the band.
+    points = studio.vertices(obj)
+    x, y, z = points.T
+    depth = z - 92 + 0.42 * (abs(x) - 333) - 0.08 * (y - 1137)
+    z += (11 - depth) * 0.289
+    set_points(obj, points)
 
 
 def silk():
@@ -64,7 +78,8 @@ class Sleeve:
         mesh.update()
         shade = np.broadcast_to(shade, (rows, cols)).ravel()[keep]
         dye = "5d467e" if name == "Sleeve piping" else "9980be"
-        color = linear(mix("fffdff", dye, np.clip(shade, 0, 1)))
+        cloth = mix("fffdff", dye, np.clip(shade, 0, 1))
+        color = linear(mix(cloth, "54406c", np.clip(2 * (shade - 1), 0, 1)))
         for key in ("Portrait", "Pigment"):
             look.attr(mesh, key, color)
         mesh.materials.append(silk())
@@ -153,20 +168,60 @@ class Sleeve:
             obj.data.materials.append(bpy.data.materials["Frost · Silk"])
             rigging.skin(obj, self.actor, {"Train." + self.side: 1})
 
-    def shoulder(self, u):
+    def armlet(self, turn):
+        # Roll both edges of the satin band. The lower return is the
+        # first row of the gathered silk, with no second shell underneath.
+        # Fraction down the band, thickness in drawing units, violet dye.
+        t, margin, dye = np.array(
+            [
+                (0.00, 2.2, 1.48),
+                (-0.009, 3.9, 1.32),
+                (0.003, 5.7, 0.86),
+                (0.023, 6.1, 0.21),
+                (0.046, 5.6, 0.71),
+                (0.059, 4.7, 0.89),
+                (0.081, 4.5, 0.12),
+                (0.118, 4.5, 0.05),
+                (0.137, 4.9, 0.76),
+                (0.154, 5.2, 0.24),
+                (0.172, 4.7, 0.07),
+                (0.30, 4.6, 0.13),
+                (0.52, 4.5, 0.04),
+                (0.71, 4.7, 0.10),
+                (0.813, 4.7, 0.18),
+                (0.835, 5.3, 0.02),
+                (0.856, 5.0, 0.74),
+                (0.876, 4.8, 0.23),
+                (0.916, 4.9, 0.11),
+                (0.937, 5.4, 0.88),
+                (0.955, 6.9, 0.13),
+                (0.977, 7.2, 0.39),
+                (0.995, 6.5, 1.05),
+                (1.00, 5.1, 1.40),
+            ]
+        ).T[:, :, None]
+        arch = bell(sin(turn), 0.22, 0.52)
+        height = 1133 - 37 * arch + t * (104 - 5 * arch)
+        # A scooped underarm clears the bodice even with the elbow raised.
+        height += (108 - 82 * t) * smooth(0.33, -0.73, sin(turn))
+        skin = upper_arm(turn, height) * self.mirror
+        weights = binding.weights("Arms", skin.reshape(-1, 3))
+        arm = weights["Arm." + self.side].reshape(height.shape)
+        band = upper_arm(turn, height, margin)
+        band = fit_arm(band.reshape(-1, 3), "Arms").reshape(band.shape)
+        diagonal = 10 * turn + 0.6
+        weave = (cos(diagonal + 5 * t) + cos(diagonal - 5 * t)) * 0.5
+        tint = dye + (0.08 + 0.14 * weave) * smooth(0.15, 0.33, t) * smooth(0.85, 0.61, t)
+        return elbow_space(band), tint, arm
+
+    def shoulder(self, u, turn, start):
         # Unroll the seam at the top of the forearm. Up to that point
         # both ends of each row share a vertex on the inside of the elbow.
         a = 2 * pi * u
         q = 1 - abs(2 * u - 1)
         side = np.sign(0.5 - u)
-        opening = (-3 if self.side == "R" else 2) * pi / 36
-        turn = a + opening
-        height = 1237 - 42 * bell(sin(turn), 0.22, 0.52)
-        # Keep the inside of the armlet close to the arm as it swings past the bodice.
-        margin = 10 - 3 * smooth(-0.72, -1, sin(turn)) if self.side == "L" else 10
-        start = elbow_space(upper_arm(turn, height, margin))
         across = xyz(sin(turn), 0, cos(turn))
-        first = start + xyz(10, -24, -3) + (6 + 3 * cos(5 * a - 0.6))[..., None] * across
+        first = start + xyz(9, -23, -1.8) + (3.9 + 1.8 * cos(6 * a - 0.6))[..., None] * across
         rows = [np.concatenate((p, xyz(1, 0, u)[..., :2]), axis=-1) for p in (start, first)]
 
         if self.side == "R":
@@ -540,13 +595,40 @@ class Sleeve:
             color += gather * (0.48 * bell(along, 0, 2.3) - 0.27 * bell(along, -3, 3.9))
             z += gather * (8 * bell(along, -3.4, 5.1) - 3 * bell(along, 0.003, 2.2))
 
+    def drape(self, surface, color, rows, u):
+        # Gather the width below the elbow into the vertical pleats.
+        # The outer lip hangs forward, the return fold clears the skirt.
+        x, _, z = np.moveaxis(surface, -1, 0)
+        left = self.side == "L"
+        gather = smooth(48, 89, rows) * smooth(214, 128, rows)
+        x -= 0.31 * gather * np.maximum(x - 95, 0)
+        fall = smooth(56, 142, rows)
+        back = smooth(0.29, 0.58, u) * smooth(1, 0.81, u)
+        x -= fall * (0.37 * x + (24 if left else 4))
+        x += smooth(110, 225, rows) * (30 if left else 21) * back
+        x += smooth(186, 244, rows) * (13 if left else 23)
+        x -= (27 if left else 28) * bell(rows, 107, 37) * smooth(14, 107, x)
+        z -= fall * 0.32 * (z - 76)
+        if left:
+            z += 39 * smooth(116, 232, rows)
+        else:
+            # Let the free sleeve fall behind the wrist and in front of the tail.
+            z += 22 * smooth(110, 236, rows)
+            x -= 28 * bell(rows, 116, 39)
+            z -= 14 * bell(rows, 104, 32)
+            x += 16 * smooth(194, 241, rows) * smooth(0.165, 0.01, u)
+        lining = smooth(0.72, 0.91, u)
+        color += smooth(54, 92, rows) * (0.12 * lining + 0.16 * bell(u, 0.94, 0.027))
+
     def cut(self):
         # u travels around the arm, starting at the front edge. Each row
         # below the elbow joins the outside, back and lining of the bell.
         u = np.linspace(0, 1, 145)
         a = u * 2 * pi
         body = self.fall(u)
-        rows = self.shoulder(u)
+        turn = a + (-3 if self.side == "R" else 2) * pi / 36
+        band, trim, upper = self.armlet(turn)
+        rows = self.shoulder(u, turn, band[-1])
 
         def free(points):
             return np.c_[points, np.zeros((len(u), 2))]
@@ -570,20 +652,39 @@ class Sleeve:
             fullness *= 1 - 0.9 * smooth(0.35, 0.81, abs(cos(a))) * smooth(5.8, 4.3, t)
         fullness *= 1 - 0.73 * smooth(0.53, 0.75, u) * smooth(0.98, 0.85, u)
         fullness *= 1 - smooth(0.87, 1, abs(cos(a))) * smooth(5.8, 4.8, t)
+        # Pinch the heads of the folds into the band, then let them
+        # spread and lose height before the first crease at the elbow.
+        gather = smooth(0, 0.61, t) * smooth(1.6, 0.67, t)
+        ridges = sin(9 * a - 0.5 * t + 0.8 * sin(3 * a + t))
+        tuck = 0.65 * ridges + 0.35 * sin(14 * a + 0.6 * t)
+        fullness += gather * (1.25 + 2.65 * tuck)
+        dye += 0.71 * bell(t, 0, 0.31) + gather * (0.04 - 0.36 * tuck)
+        # Pin tucks start far apart on the outer arm and fade at the elbow.
+        for start, drift, reach in ((0.08, 0.09, 2.9), (0.25, -0.04, 3.6), (0.37, 0.07, 2.6)):
+            pinch = smooth(0, 0.49, t) * smooth(reach, 0.67, t)
+            line = (u - start - drift * t / reach) / (0.012 + 0.006 * t)
+            crest = bell(line, 1.55, 1.36)
+            valley = bell(line, 0, 0.77)
+            fullness += pinch * (3.3 * crest - 0.82 * valley)
+            dye += pinch * (0.56 * valley - 0.11 * crest)
         x += sin(a) * fullness
         if self.side == "L":
             y += 5 * bell(t, 1.96, 0.73) * smooth(0.02, 0.95, cos(a))
             crease = bell(t, 2.03, 0.82) * bell(u, 0.947, 0.056) * smooth(1, 0.982, u)
             z -= 4.65 * crease
+            x += 2 * bell(t, 2.4, 0.52) * bell(u, 0.896, 0.045)
             # Continue the crease across the welded seam. The two edges
             # separate below this bend when the forearm approaches the face.
             seam = (u + 0.5) % 1 - 0.5
             # Ease the inside of the cuff over the forearm as the palm turns up.
             y += 11 * smooth(0, 4, t) * smooth(6.4, 4.3, t) * bell(seam, -0.014, 0.08)
             rim = bell(t, 2.4, 0.82) * bell(seam, -0.054, 0.068)
-            x -= 17 * rim
-            y -= rim
-            z += 2 * rim
+            # Keep this tuck above the elbow crease so the folds can slide past each other.
+            pinch = smooth(1.4, 2.17, t) * smooth(2.99, 2.42, t)
+            tuck = pinch * smooth(0.885, 0.963, u) * smooth(1, 0.982, u)
+            x -= 17 * rim + 0.75 * tuck
+            y += tuck - rim
+            z += 2 * rim + 0.5 * tuck
             y += 17.5 * bell(t, 2.5, 1.4) * bell(seam, -0.056, 0.077)
             y -= 18 * bell(t, 3.6, 1.0) * bell(seam, -0.035, 0.122)
             z -= 10 * bell(t, 1.71, 0.63) * bell(u, 0.83, 0.088)
@@ -643,9 +744,7 @@ class Sleeve:
             # Roll the lower lip away from the little finger as the hand rises.
             surface[..., 0] += 33 * bell(rows, 92, 16) * smooth(0.13, 0, u)
 
-        # Keep the hanging folds close to the elbow above the flared hem.
-        gather = smooth(48, 89, rows) * smooth(214, 128, rows)
-        surface[..., 0] -= 0.31 * gather * np.maximum(surface[..., 0] - 95, 0)
+        self.drape(surface, color, rows, u)
         border = smooth(OPENING - 0.4, OPENING + 1.5, rows)
         color += border * (0.89 * smooth(0.010, 0.002, np.minimum(u, 1 - u)) + 0.08 * bell(u, 0.024, 0.006))
         weights = {"Arm": arm, "Cuff": cuff, "Sleeve": 1 - arm - cuff - train, "Train": train}
@@ -660,7 +759,14 @@ class Sleeve:
             fold += 1.19 * flare
             weights["Fold"] = np.minimum(weights["Sleeve"] * 0.93, fold * 0.322)
             weights["Sleeve"] -= weights["Fold"]
-        self.sew("Water sleeve", surface, color, weights, closed_rows=OPENING + 1)
+        # Share the last band ring with the silk. The opening, cord and
+        # embroidery are still measured from this seam.
+        panel = np.vstack([band, surface[1:]])
+        tones = np.vstack([trim, color[1:]])
+        zeros = np.zeros_like(upper)
+        skin = {key: np.vstack([upper if key == "Arm" else zeros, w[1:]]) for key, w in weights.items()}
+        skin["Clavicle"] = np.vstack([1 - upper, np.zeros_like(arm[1:])])
+        self.sew("Water sleeve", panel, tones, skin, closed_rows=OPENING + len(band))
         self.bind_edge(surface, weights)
         self.embroider(surface)
 

@@ -283,25 +283,19 @@ def lift(f, t):
 
 
 def sleeve_tassel(frames, joints):
-    # The cuff rises toward the chain when the elbow closes. The tassel
-    # slips inward onto the fold instead of disappearing inside the sleeve.
+    # The closing arm brings the cuff under the chain. Slide the link
+    # towards the bodice, leaving the tassel free to swing from its end.
+    chain = joints["Chain.L"]
+    axis = chain.tip - chain.head
     for f in frames:
         upper = f["Chest"] @ f["Clavicle.L"] @ f["Arm.L"]
         lower = upper @ f["Forearm.L"]
-        rise = unit(lower @ LOWER)[1]
-        lifted = smooth(-0.2, 0.64, rise)
-        tucked = smooth(0.68, 0.84, rise)
-        parent = upper
-        for name in ("Chain.L", "Fringe.L"):
-            joint = joints[name]
-            axis = joint.tip - joint.head
-            direction = unit(parent @ f[name] @ axis)
-            moved = (
-                direction + lifted * np.array([-0.73, 0.17, 0.28]) + np.array([-0.1, 0.84, -0.37]) * tucked
-            )
-            absolute = swing(axis, moved)
-            f[name] = parent.T @ absolute
-            parent = absolute
+        reach = unit(lower @ LOWER)
+        lift = smooth(-0.19, 0.45, reach[1])
+        tuck = smooth(0.44, 0.8, reach[1]) * smooth(0.1, -0.27, reach[0])
+        direction = unit(upper @ f["Chain.L"] @ axis)
+        direction += lift * np.array([-0.08, -0.14, -0.12]) + tuck * np.array([-0.78, 0.12, -0.08])
+        f["Chain.L"] = upper.T @ swing(axis, direction)
 
 
 def wrist_tassel(frames, joints):
@@ -433,5 +427,5 @@ def arrange(frames, joints):
             f["Train." + side] = rot(
                 -2.6 * release + 0.017 * drag[2] + 0.72 * np.sin(1.8 * t - 0.52),
                 1.25 * np.sin(1.6 * t),
-                -0.028 * drag[0] + 1.8 * np.sin(1.95 * t - 1.1) + (4 if side == "R" else -9 * release),
+                -0.028 * drag[0] + 1.8 * np.sin(1.95 * t - 1.1) + (9 if side == "R" else -16 * release),
             )

@@ -28,10 +28,13 @@ class Surface:
         self.low, self.high = bounds.min(axis=0), bounds.max(axis=0)
 
     @cached_property
-    def tree(self):
+    def points(self):
         vertices = np.empty((len(self.mesh.vertices), 3), "f")
         self.mesh.vertices.foreach_get("co", vertices.ravel())
-        self.points = vertices @ self.rotation.T + self.location
+        return vertices @ self.rotation.T + self.location
+
+    @cached_property
+    def tree(self):
         self.faces = np.empty((len(self.mesh.loop_triangles), 3), "i")
         self.mesh.loop_triangles.foreach_get("vertices", self.faces.ravel())
         return BVHTree.FromPolygons(self.points.tolist(), self.faces.tolist(), all_triangles=True)
@@ -56,7 +59,7 @@ class Surface:
         return hits
 
 
-def check(frame, pairs, arm):
+def check(frame, pairs, arm, armlets=()):
     bpy.context.scene.frame_set(frame)
     graph = bpy.context.evaluated_depsgraph_get()
     surfaces = {}
@@ -81,6 +84,21 @@ def check(frame, pairs, arm):
             if np.all(np.linalg.norm(centers - start, axis=1) < np.linalg.norm(end - start)):
                 continue
         raise ValueError(f"Frame {frame}: {a.name} touches {b.name}")
+
+    # The lip must stay close to the arm all the way around, even as
+    # the shoulder rolls. The back of the clasp rests on the satin.
+    for panel, rim in armlets:
+        side = panel.name[-1]
+        skin = surfaces[bpy.data.objects["Neck to wrist · " + side]]
+        silk = surfaces[panel]
+        clasp = surfaces[bpy.data.objects["Armlet fastener · " + side]]
+        if any(skin.tree.find_nearest(p, 0.0012)[0] is None for p in silk.points[rim]):
+            raise ValueError(f"Frame {frame}: {panel.name} lifts off the arm")
+        if not any(silk.tree.find_nearest(p, 0.001)[0] is not None for p in clasp.points):
+            raise ValueError(f"Frame {frame}: loose fastening on {panel.name}")
+        tassel = arm.pose.bones["Fringe." + side]
+        if tassel.tail.z >= tassel.head.z:
+            raise ValueError(f"Frame {frame}: {tassel.name} points upwards")
 
 
 def objects(*names):
@@ -109,20 +127,23 @@ def check_sleeve(obj):
             stack.extend(e.other_vert(vertex) for e in vertex.link_edges)
         if len(seen) != len(bm.verts):
             raise ValueError(f"{obj.name}: disconnected panel")
-        loops = 0
+        openings = []
         while boundaries:
             edge = boundaries.pop()
-            loops += 1
             first, vertex = edge.verts
+            loop = [first.index]
             while vertex != first:
+                loop.append(vertex.index)
                 following = [e for e in vertex.link_edges if e in boundaries]
                 if len(following) != 1:
                     raise ValueError(f"{obj.name}: split edge at {vertex.index}")
                 edge = following[0]
                 boundaries.remove(edge)
                 vertex = edge.other_vert(vertex)
-        if loops != 2:
-            raise ValueError(f"{obj.name}: expected two openings, got {loops}")
+            openings.append(loop)
+        if len(openings) != 2:
+            raise ValueError(f"{obj.name}: expected two openings, got {len(openings)}")
+        return min(openings, key=len)
     finally:
         bm.free()
 
@@ -173,8 +194,7 @@ def verify(scene):
     panels = [o for o in sleeves if o.name.startswith("Water sleeve.")]
     if len(panels) != 2:
         raise ValueError("Expected one sleeve panel on each arm")
-    for panel in panels:
-        check_sleeve(panel)
+    armlets = [(panel, check_sleeve(panel)) for panel in panels]
     skirt = objects("Skirt")
     locks = objects("Fringe", "Back hair", "Underlayer")
     hair = locks + objects("Hair")
@@ -197,6 +217,7 @@ def verify(scene):
         *product(objects("Arms"), skirt + objects("Sash", "Girdle pendants")),
         *product(sleeves, objects("Arms", "Hands", "Silk", "Torso", "Sash") + skirt),
         *product(sleeves, bracelets + pendants),
+        *product(objects("Sleeve pendants"), objects("Arms", "Silk", "Torso", "Bodice embroidery")),
         *product(hands + bracelets, pendants),
         *product(hands, charms),
         *product(hands, objects("Silk", "Sash")),
@@ -216,7 +237,7 @@ def verify(scene):
     keyframes = {scene.frame_start, scene.frame_end, *(marker.frame for marker in scene.timeline_markers)}
     frames = range(scene.frame_start, scene.frame_end + 1) if "--all" in sys.argv else sorted(keyframes)
     for frame in frames:
-        check(frame, pairs, arm)
+        check(frame, pairs, arm, armlets)
         check_forearms(frame, arm)
         if frame % 50 == 0:
             print(f"Checked frame {frame}", flush=True)

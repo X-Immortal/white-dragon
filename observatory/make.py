@@ -23,7 +23,7 @@ import studio
 from attention import expression
 from performance import TIMES, core
 from pose import HAND_SIZE, HEAD_SIZE, TURN, add_controls, arrange
-from wardrobe import tailor
+from wardrobe import fit_fastener, tailor
 
 import tail
 from mesh import smooth
@@ -69,8 +69,10 @@ def body():
         if obj.type != "MESH":
             continue
         group = obj.users_collection[0].name
-        if group in ("Sleeves", "Sleeve knots"):
+        if group in ("Armlets", "Sleeves", "Sleeve knots"):
             bpy.data.objects.remove(obj, do_unlink=True)
+        elif group == "Sleeve pendants" and obj.name.startswith("Armlet fastener"):
+            fit_fastener(obj)
         elif group == "Arms":
             # Match the articulated hand just inside the bracelet.
             q = studio.vertices(obj)
