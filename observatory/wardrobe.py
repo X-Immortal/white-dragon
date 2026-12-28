@@ -507,13 +507,12 @@ class Sleeve:
         # Stagger the inner half of the bell in depth and height.
         inner = smooth(0.79, 1, u)
         if left:
-            x -= 33 * bell(i, 88, 6.5) * inner
+            x -= 27 * bell(i, 88, 6.5) * inner
             edge = bell(i, 82.8, 4.4) * smooth(0.14, -0.04, u)
             z -= 23 * bell(i, 79, 6.4) * smooth(0.19, 0.01, u)
             x += 10 * edge
             z -= 12 * edge
             y += 7 * edge
-            x -= 23 * bell(i, 85, 6) * smooth(0.89, 1.0, u)
         else:
             x -= 16 * bell(i, 96, 14) * inner
             z += 5 * bell(i, 86, 11) * inner
@@ -644,8 +643,8 @@ class Sleeve:
             x -= tuck * 29 + bell(t, 7.99, 0.365) * smooth(0.18, 0.0, u) * 28
             z += tuck * 23 + 11 * bell(t, 8.5, 0.31) * smooth(0.21, 0.01, u)
             roll = smooth(6.15, 7.66, t) * smooth(8.99, 7.94, t) * smooth(0.83, 1, u)
-            x += roll * 65
-            z -= roll * 5
+            x += roll * 37
+            z -= roll * 2
         else:
             x -= 4 * bell(t, 5.83, 0.74) * smooth(0.84, 1, u)
         # Relax the long edges under the turn of the wrist.
@@ -660,7 +659,10 @@ class Sleeve:
         for _ in range(34):
             surface[74:115] = 0.25 * (surface[73:114] + 2 * surface[74:115] + surface[75:116])
         arm, cuff = (np.pad(w, ((0, len(body)), (0, 0))) for w in (arm, cuff))
-        train = smooth(155, 356, -surface[..., 1])
+        # On the lifting arm the back fold reaches farther down than the open edges.
+        lip = smooth(0.39, 0.095, u) + smooth(0.63, 0.96, u)
+        depth = 356 + 146 * (1 - lip) if self.side == "L" else 356
+        train = smooth(155, depth, -surface[..., 1])
         train = np.minimum(train, 1 - arm - cuff)
         front = smooth(0.34, 0.10, u) + smooth(0.64, 0.95, u)
         dye += 0.08 * smooth(3, 5, t) * smooth(7, 6, t) * front
@@ -706,6 +708,20 @@ class Sleeve:
             fold += 1.19 * flare
             weights["Fold"] = np.minimum(weights["Sleeve"] * 0.93, fold * 0.322)
             weights["Sleeve"] -= weights["Fold"]
+            # Let the cuff slide toward the elbow where the forearm leaves the opening.
+            slide = 0.17 * bell(rows, 71, 12) * lip * weights["Cuff"] * smooth(57, 66, rows)
+            weights["Cuff"] -= slide
+            weights["Sleeve"] += slide
+            # Lift the open edges first. The back of the bell falls in two soft folds.
+            draw = smooth(60, 103, rows)
+            weights["Gather"] = weights["Sleeve"] * draw * (0.32 + 0.68 * lip)
+            weights["Sleeve"] -= weights["Gather"]
+            back = smooth(0.09, 0.44, u) * smooth(0.91, 0.6, u)
+            tucks = bell(rows, 115 + 35 * (u - 0.5), 14)
+            tucks += 0.8 * bell(rows, 162 - 18 * (u - 0.5), 12)
+            pleat = 0.79 * smooth(89, 107, rows) * back * tucks
+            weights["Pleat"] = weights["Sleeve"] * pleat
+            weights["Sleeve"] -= weights["Pleat"]
         # Share the last band ring with the silk. The opening, cord and
         # embroidery are still measured from this seam.
         panel = np.vstack([band, surface[1:]])

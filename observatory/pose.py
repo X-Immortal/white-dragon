@@ -88,14 +88,21 @@ def add_controls(joints):
             if part in {"Charm", "CharmSilk"}:
                 j.head += mirror @ BRACELET_SHIFT
                 j.tip += mirror @ BRACELET_SHIFT
-        # Hinge the hem just below the opening, along the back fold on
-        # the side that turns palm up.
-        anchor = [56, -210, -46] if side == "L" else [0, -210, 0]
         sleeve = joints["Sleeve." + side]
         train = joints["Train." + side]
         sleeve.head += elbow
-        sleeve.tip = train.head = sleeve.head + np.array(anchor) / MM
         train.tip += elbow
+        if side == "L":
+            # A fixed-length link runs from the back fold to the front of the bell.
+            sleeve.tip = sleeve.head + np.array([0, -142, -84]) / MM
+            train.head = sleeve.head + np.array([54, -213, 98]) / MM
+            joints["Gather.L"] = Joint("Sleeve.L", sleeve.tip, train.head)
+            train.parent = "Gather.L"
+            crease = sleeve.head + np.array([0, 0, -44]) / MM
+            joints["Pleat.L"] = Joint("Sleeve.L", crease, crease - 260 * UP)
+        else:
+            sleeve.tip = train.head = sleeve.head + np.array([0, -210, 0]) / MM
+
         pivot = mirror @ (SLEEVE_ORIGIN + CUFF_OFFSET if side == "L" else SLEEVE_ORIGIN)
         joints["Cuff." + side] = Joint("Forearm." + side, pivot, pivot - UP * 144)
     # A pivot below the elbow lets the gathered silk rise and move forward.
@@ -429,8 +436,13 @@ def arrange(frames, joints):
                 # Gather the inner panel as the arm returns alongside the waist.
                 f["Cuff.L"] = f["Cuff.L"] @ rot(z=4.5 * release)
                 f["Fold.L"] = rot(13.1 * smooth(0.31, 0.62, flexion), z=-8 * release)
+                bend = smooth(0.33, 0.68, flexion)
+                # The opening takes up the long panel as the forearm rises.
+                rise = smooth(-0.89, 0.91, unit(direction)[1])
+                f["Gather.L"] = rot(-52 * rise - bend, 12 * rise, 9 * bend)
+                f["Pleat.L"] = rot(x=16 * rise)
                 # Roll the hem clear of the skirt as the palm turns up.
-                pitch, roll, spread = 6.5 - 8.9 * release, 29 * (1 - release), -3.5 - 7.5 * release
+                pitch, roll, spread = 6.5 - 8.9 * release, 30 * (1 - release), -3.5 - 7.5 * release
             else:
                 pitch, roll, spread = 0, 0, 8.4
             f["Train." + side] = rot(
@@ -438,3 +450,6 @@ def arrange(frames, joints):
                 roll + 0.6 * np.sin(1.6 * t),
                 spread - 0.017 * drag[0] + 0.48 * np.sin(1.95 * t - 1.1),
             )
+            if side == "L":
+                # The lower cloth hangs from the moving end of the link.
+                f["Train.L"] = f["Gather.L"].T @ f["Train.L"]

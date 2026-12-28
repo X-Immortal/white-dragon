@@ -16,7 +16,7 @@
 
 打开 Blender 工程，默认看到第 82 帧的全身站姿。第 201 帧是思索，第 329 帧是托星，第 481 帧是吹气，第 579 帧袖口落定。按 `F12` 渲染时，合成器会水平翻转画面，让角色朝向左侧的对话区。
 
-每只广袖由一张连通的网格构成，上端绕臂环收拢，另一圈开放边沿着袖口延伸至下摆。骨架的 `Sleeves` 集合中，`Cuff` 控制袖口，`Sleeve` 控制肘下垂褶，`Train` 控制下摆。后缀 `.L` 对应角色的左手，`.R` 对应右手。左肘弯曲时，`Fold.L` 将袖褶向外撑开。右袖口顺着前臂向下展开，垂褶落在手腕后方。
+每只广袖由一张连通的网格构成，上端绕臂环收拢，另一圈开放边沿着袖口延伸至下摆。骨架的 `Sleeves` 集合中，`Cuff` 控制袖口，`Sleeve` 控制肘下垂褶，`Train` 控制下摆。后缀 `.L` 对应角色的左手，`.R` 对应右手。左手抬起时，袖口沿前臂向肘部回滑，`Fold.L` 撑开肘弯内侧的布料，`Gather.L` 带起下摆，`Pleat.L` 收拢肘后的余量。右袖口顺着前臂向下展开，垂褶落在手腕后方。
 
 ## 动画短片《初雪》
 
@@ -116,7 +116,7 @@ $blender = '..\tools\blender-5.2.5-windows-x64\blender.exe'
 & $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P observatory/make.py
 ```
 
-运行[穿模检查](observatory/clearance.py)时，先检查两片袖身的连通性和开口，再检查首尾帧和时间轴标记处的姿势。加上 `-- --all` 会逐帧检查衣袖是否自交、手指是否彼此穿插、发束是否穿过耳廓，以及手、衣袖、挂饰、龙角、龙翼和龙尾是否穿过相邻部件。
+运行[穿模检查](observatory/clearance.py)时，先检查两片袖身的连通性和开口，再对照第 82 帧的站姿检查袖边长度、抬手时的下摆高度及各标记姿势的穿插。加上 `-- --all` 会逐帧检查衣袖是否自交、手指是否彼此穿插、发束是否穿过耳廓，以及手、衣袖、挂饰、龙角、龙翼和龙尾是否穿过相邻部件。
 
 ```powershell
 & $blender --factory-startup -b --disable-autoexec WhiteDragon-Observatory.blend `

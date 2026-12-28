@@ -242,7 +242,7 @@ def build():
         ):
             arm.data.collections["Hair and jewellery"].assign(bone)
             arm.data.collections["Body"].unassign(bone)
-    for name in ("Cuff.L", "Cuff.R", "Fold.L"):
+    for name in ("Cuff.L", "Cuff.R", "Fold.L", "Gather.L", "Pleat.L"):
         arm.data.collections["Sleeves"].assign(arm.data.bones[name])
         arm.data.collections["Body"].unassign(arm.data.bones[name])
     for mesh in bpy.data.meshes:

@@ -59,7 +59,11 @@ class Surface:
         return hits
 
 
-def check(frame, pairs, arm, armlets=()):
+def edge_length(points):
+    return np.linalg.norm(points - np.roll(points, 1, axis=0), axis=1).sum()
+
+
+def check(frame, pairs, arm, sleeves=()):
     bpy.context.scene.frame_set(frame)
     graph = bpy.context.evaluated_depsgraph_get()
     surfaces = {}
@@ -87,10 +91,19 @@ def check(frame, pairs, arm, armlets=()):
 
     # The lip must stay close to the arm all the way around, even as
     # the shoulder rolls. The back of the clasp rests on the satin.
-    for panel, rim in armlets:
+    for panel, rim, opening, rest in sleeves:
         side = panel.name[-1]
         skin = surfaces[bpy.data.objects["Neck to wrist · " + side]]
         silk = surfaces[panel]
+        # Follow the same stitches through the arm bend, including both lips and the hem.
+        edge = silk.points[opening]
+        ratio = edge_length(edge) / edge_length(rest)
+        if abs(ratio - 1) > 0.035:
+            raise ValueError(f"Frame {frame}: {panel.name} edge length changed by {ratio - 1:+.1%}")
+        if side == "L" and frame in (201, 329, 481):
+            lift = edge[:, 2].min() - rest[:, 2].min()
+            if lift < 0.15:
+                raise ValueError(f"Frame {frame}: {panel.name} hem rose only {lift * 100:.1f} cm")
         clasp = surfaces[bpy.data.objects["Armlet fastener · " + side]]
         if any(skin.tree.find_nearest(p, 0.0012)[0] is None for p in silk.points[rim]):
             raise ValueError(f"Frame {frame}: {panel.name} lifts off the arm")
@@ -115,7 +128,7 @@ def objects(*names):
     return meshes
 
 
-def check_sleeve(obj):
+def check_sleeve(obj, graph):
     # One continuous panel, open only at the armlet and along the hem.
     bm = bmesh.new()
     try:
@@ -150,7 +163,10 @@ def check_sleeve(obj):
             openings.append(loop)
         if len(openings) != 2:
             raise ValueError(f"{obj.name}: expected two openings, got {len(openings)}")
-        return min(openings, key=len)
+        if any(len(vertex.groups) > 4 for vertex in obj.data.vertices):
+            raise ValueError(f"{obj.name}: more than four joint weights on a stitch")
+        band, edge = sorted(openings, key=len)
+        return obj, band, edge, Surface(obj, graph).points[edge]
     finally:
         bm.free()
 
@@ -201,7 +217,9 @@ def verify(scene):
     panels = [o for o in sleeves if o.name.startswith("Water sleeve.")]
     if len(panels) != 2:
         raise ValueError("Expected one sleeve panel on each arm")
-    armlets = [(panel, check_sleeve(panel)) for panel in panels]
+    scene.frame_set(82)
+    graph = bpy.context.evaluated_depsgraph_get()
+    seams = [check_sleeve(panel, graph) for panel in panels]
     skirt = objects("Skirt")
     locks = objects("Fringe", "Back hair", "Underlayer")
     hair = locks + objects("Hair")
@@ -244,7 +262,7 @@ def verify(scene):
     keyframes = {scene.frame_start, scene.frame_end, *(marker.frame for marker in scene.timeline_markers)}
     frames = range(scene.frame_start, scene.frame_end + 1) if "--all" in sys.argv else sorted(keyframes)
     for frame in frames:
-        check(frame, pairs, arm, armlets)
+        check(frame, pairs, arm, seams)
         check_forearms(frame, arm)
         if frame % 50 == 0:
             print(f"Checked frame {frame}", flush=True)
