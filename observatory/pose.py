@@ -3,6 +3,8 @@
 import numpy as np
 from attention import glance
 from binding import DIGITS, ELBOW, FLIP, HAND, SIDES, UP, WRIST, Joint
+from hands import section_axes
+from mathutils import Matrix, Quaternion
 from movement import LOWER, UPPER, axes, between, curve, rot, swing
 from performance import TIMES, damped, pendulum, secondary, transforms
 from stance import BRACELET_SHIFT, ELBOW_SHIFT, HIP, MM, WRIST_SHIFT
@@ -11,6 +13,8 @@ from mesh import smooth, unit
 
 SLEEVE_ORIGIN = ELBOW + ELBOW_SHIFT
 CUFF_OFFSET = 0.57 * LOWER
+TWIST_STEPS = 8
+THUMB_AXES = [section_axes(np.array(DIGITS["Thumb"]), i, True)[0] for i in (1, 2)]
 HAND_SIZE = 1.105
 HEAD_SIZE = 1.097
 PIN_SHIFT = np.array([-4, -12, 43])
@@ -69,6 +73,11 @@ def add_controls(joints):
             j = joints[name + "." + side]
             j.head += elbow
             j.tip += wrist
+        forearm = joints["Forearm." + side]
+        step = (forearm.tip - forearm.head) / TWIST_STEPS
+        for i in range(1, TWIST_STEPS):
+            start = forearm.head + i * step
+            joints[f"Twist.{i}.{side}"] = Joint("Forearm." + side, start, start + step)
         for name, j in joints.items():
             if not name.endswith("." + side):
                 continue
@@ -102,16 +111,24 @@ def pose_arm(f, side, clavicle, elbow, reach, direction, normal, roll):
     f["Forearm." + side] = arm.T @ forearm
     f["Radius." + side] = forearm.T @ radius
     f["Wrist." + side] = radius.T @ hand
+    # Keep adjacent skin influences close in angle even with the palm turned fully up.
+    twist = Matrix(f["Radius." + side]).to_quaternion()
+    for i in range(1, TWIST_STEPS):
+        f[f"Twist.{i}.{side}"] = np.array(Quaternion().slerp(twist, i / TWIST_STEPS).to_matrix())
 
 
 def pose_fingers(f, side, fingers):
     basis = FLIP @ HAND if side == "R" else HAND
     for name, (base, bend, spread) in zip(DIGITS, fingers, strict=True):
         thumb = name == "Thumb"
-        for i, angles in enumerate(
-            ((base, 8 if thumb else 0, spread), (bend, 0, 0), (0.52 * bend, 0, 0)), 1
-        ):
-            f[f"{name}.{i}.{side}"] = basis @ rot(*angles) @ basis.T
+        f[f"{name}.1.{side}"] = basis @ rot(base, 8 if thumb else 0, spread) @ basis.T
+        # The thumb pad faces across the palm. Follow its two sculpted flexion axes.
+        for i, angle in enumerate((bend, 0.52 * bend), 2):
+            if thumb:
+                flex = np.array(Quaternion(THUMB_AXES[i - 2], np.deg2rad(angle)).to_matrix())
+            else:
+                flex = rot(x=angle)
+            f[f"{name}.{i}.{side}"] = basis @ flex @ basis.T
 
 
 def rest_hand(f, t):
@@ -140,15 +157,15 @@ def rest_hand(f, t):
         f,
         "R",
         rot(y=2.8 - 2 * shift, z=2.2 + shift),
-        [-79 - 5 * shift, -175, -8 - 6 * shift],
-        [-1 - out, -184, 69 + forward],
-        [-3 + 0.52 * out, -100, 10 + 0.7 * forward],
-        [97, 0, -24 + turn],
+        [-87 - 5 * shift, -175, 1 - 6 * shift],
+        [-17 - out, -184, 74 + forward],
+        [-21 + 0.52 * out, -100, 23 + 0.7 * forward],
+        [81, 0, -61 + turn],
         -2 + turn,
     )
     fingers = []
     for i, (base, bend, spread) in enumerate(
-        ((6, 11, 4), (10, 19, 0), (14, 23, -2), (19, 28, -4), (5, 12, -16))
+        ((5, 13, 4), (8, 18, 0), (14, 22, -1), (19, 28, -4), (7, 15, -13))
     ):
         at = t - 0.036 * i
         flex = between(at, 2, 2.97, 3.76, 4.94) - between(at, 4.94, 5.8, 6.64, 7.79)
@@ -162,10 +179,10 @@ def lift(f, t):
     # the elbow, so the forearm follows an arc of constant length.
     yaw, shrug, x, forward, dx, dy, dz = curve(
         t,
-        (0, -4, -3, 64, 1, 15, -174, 101),
-        (0.74, -3, -3.5, 64, -4, 16, -175, 96),
-        (1.38, -5, -3, 65, 4, 18, -168, 108),
-        (1.72, -8, -2, 64, 26, 23, -129, 157),
+        (0, -4, -3, 72, 1, 39, -174, 101),
+        (0.74, -3, -3.5, 73, -4, 40, -175, 96),
+        (1.38, -5, -3, 74, 4, 27, -168, 113),
+        (1.72, -8, -2, 69, 26, 24, -129, 157),
         (1.96, -11, -2, 64, 52, 7, -64, 184),
         (2.12, -12, -1, 64, 67, -13, -12, 197),
         (2.51, -10, 2, 71, 80, -59, 111, 148),
@@ -186,24 +203,24 @@ def lift(f, t):
         (8.32, -11, 1, 57, 89, 29, 132, 145),
         (8.67, -10, -1, 66, 71, 37, 59, 186),
         (9.04, -9, -2, 59, 45, 24, -59, 187),
-        (9.31, -7, -3, 62, 14, 24, -149, 140),
-        (9.64, -3.5, -3.5, 65, -3, 16, -177, 93),
-        (10, -4, -3, 64, 1, 15, -174, 101),
+        (9.31, -7, -3, 67, 14, 29, -149, 146),
+        (9.64, -3.5, -3.5, 73, -3, 40, -177, 98),
+        (10, -4, -3, 72, 1, 39, -174, 101),
     )
     palm = curve(
         t,
-        (0, -4, -98, 20, -89, -3, -37),
-        (0.88, -5, -99, 15, -83, 0, -39),
-        (1.43, -2, -97, 18, -88, -1, -35),
-        (1.70, 6, -79, 51, -91, -3, -31),
+        (0, 34, -98, 30, -81, -3, -59),
+        (0.88, 37, -99, 25, -79, 0, -61),
+        (1.43, 31, -97, 31, -80, -1, -60),
+        (1.70, 20, -79, 51, -88, -3, -43),
         (1.93, -19, -45, 82, -87, -7, -52),
         (2.24, -61, 18, 74, -81, -24, -58),
         (2.60, -71, 83, 17, -76, -32, -58),
-        (2.95, -64, 78, -62, -65, -44, -65),
-        (3.12, -70, 80, -82, -66, -45, -63),
-        (3.52, -70, 80, -82, -66, -45, -63),
-        (3.72, -70, 80, -82, -66, -45, -63),
-        (3.83, -65, 78, -60, -67, -45, -63),
+        (2.95, -62, 87, -55, -63, -60, -50),
+        (3.12, -64, 94, -72, -60, -71, -38),
+        (3.52, -64, 94, -72, -60, -71, -38),
+        (3.72, -64, 94, -72, -60, -71, -38),
+        (3.83, -62, 87, -52, -65, -59, -48),
         (3.99, -66, 73, -23, -78, -35, -46),
         (4.28, -41, 47, 61, -79, 2, -42),
         (4.65, -4, 15, 103, -69, 63, -2),
@@ -216,9 +233,9 @@ def lift(f, t):
         (8.41, 61, 2, 76, -37, 87, 4),
         (8.68, 33, 6, 94, -85, 49, -18),
         (9.03, 26, -28, 94, -75, 39, 10),
-        (9.32, 10, -78, 58, -90, 5, -12),
-        (9.71, -6, -99, 11, -85, 1, -40),
-        (10, -4, -98, 20, -89, -3, -37),
+        (9.32, 19, -78, 58, -90, 5, -27),
+        (9.71, 38, -99, 23, -79, 1, -63),
+        (10, 34, -98, 30, -81, -3, -59),
     )
     roll = curve(
         t,
@@ -249,9 +266,9 @@ def lift(f, t):
         palm[3:],
         roll,
     )
-    rest = np.array([(8, 16, 2), (12, 21, 0), (17, 26, -1), (22, 32, -5), (6, 12, -18)])
-    muse = np.array([(5, 12, 7), (28, 47, 0), (38, 57, -3), (45, 60, -6), (6, 19, -4)])
-    open_hand = np.array([(14, 11, 8), (16, 10, 0), (23, 17, -1), (31, 21, -7), (6, 13, 4)])
+    rest = np.array([(4, 12, 5), (7, 18, 0), (13, 23, -1), (20, 29, -5), (6, 14, -12)])
+    muse = np.array([(17, 12, 6), (39, 57, 1), (44, 61, -1), (49, 64, -4), (11, 15, -9)])
+    open_hand = np.array([(10, 9, 6), (13, 9, 0), (17, 14, -1), (23, 17, -5), (8, 10, -4)])
     # Let the index lead by a few frames. The little finger opens last.
     fingers = []
     for i, delay in enumerate((0, 0.043, 0.089, 0.12, 0.057)):
@@ -288,18 +305,18 @@ def sleeve_tassel(frames, joints):
 
 
 def wrist_tassel(frames, joints):
-    # The bead hangs under the resting hand, clear of the little finger.
-    poses = np.array([transforms(f, joints, ["Radius.R"])["Radius.R"] for f in frames])
-    start = joints["Charm.R"]
-    supports = (poses @ [*start.head, 1])[:, :3]
-    parent = poses[:, :3, :3]
-    for name, damping in (("Charm.R", 8.3), ("CharmSilk.R", 6.7)):
+    # Let both links swing against the back of the hand as the wrist flexes.
+    poses = [transforms(f, joints, ["Wrist.R"]) for f in frames]
+    radius = np.array([p["Radius.R"] for p in poses])
+    back = np.array([p["Wrist.R"][:3, :3] for p in poses]) @ (FLIP @ -HAND[:, 2])
+    supports = (radius @ [*joints["Charm.R"].head, 1])[:, :3]
+    parent = radius[:, :3, :3]
+    for name, damping, limit in (("Charm.R", 8.3, 0.13), ("CharmSilk.R", 6.7, -0.08)):
         link = joints[name]
         line = link.tip - link.head
-        bias = np.array([-0.27, 0, 0.21]) if name == "Charm.R" else 0
-        turns = np.array(
-            [swing(line, unit(v + bias)) for v in pendulum(supports, np.linalg.norm(line), damping)]
-        )
+        stops = [(normal, limit) for normal in back]
+        motion = pendulum(supports, np.linalg.norm(line), damping, stops)
+        turns = np.array([swing(line, direction) for direction in motion])
         for f, m in zip(frames, parent.transpose(0, 2, 1) @ turns, strict=True):
             f[name] = m
         supports = supports + turns @ line

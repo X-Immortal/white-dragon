@@ -572,17 +572,19 @@ class Sleeve:
         fullness *= 1 - smooth(0.87, 1, abs(cos(a))) * smooth(5.8, 4.8, t)
         x += sin(a) * fullness
         if self.side == "L":
-            y += 6 * bell(t, 1.96, 0.73) * smooth(0.02, 0.95, cos(a))
+            y += 5 * bell(t, 1.96, 0.73) * smooth(0.02, 0.95, cos(a))
             crease = bell(t, 2.03, 0.82) * bell(u, 0.947, 0.056) * smooth(1, 0.982, u)
-            z -= 4 * crease
+            z -= 4.65 * crease
             # Continue the crease across the welded seam. The two edges
             # separate below this bend when the forearm approaches the face.
             seam = (u + 0.5) % 1 - 0.5
+            # Ease the inside of the cuff over the forearm as the palm turns up.
+            y += 11 * smooth(0, 4, t) * smooth(6.4, 4.3, t) * bell(seam, -0.014, 0.08)
             rim = bell(t, 2.4, 0.82) * bell(seam, -0.054, 0.068)
             x -= 17 * rim
             y -= rim
             z += 2 * rim
-            y += 17 * bell(t, 2.5, 1.4) * bell(seam, -0.056, 0.077)
+            y += 17.5 * bell(t, 2.5, 1.4) * bell(seam, -0.056, 0.077)
             y -= 18 * bell(t, 3.6, 1.0) * bell(seam, -0.035, 0.122)
             z -= 10 * bell(t, 1.71, 0.63) * bell(u, 0.83, 0.088)
             z += 16 * bell(t, 6.53, 1.12) * (smooth(0.76, 0.95, u) - bell(u, 0.73, 0.078))
@@ -596,6 +598,8 @@ class Sleeve:
             roll = smooth(6.15, 7.66, t) * smooth(8.99, 7.94, t) * smooth(0.83, 1, u)
             x += roll * 65
             z -= roll * 5
+        else:
+            x -= 4 * bell(t, 5.83, 0.74) * smooth(0.84, 1, u)
         # Relax the long edges under the turn of the wrist.
         under = smooth(6.3, 7.4, t) * smooth(8.65, 7.7, t)
         x += under * ((-5 if self.side == "L" else 2) * cos(a) - 4 * sin(2 * a))
@@ -628,6 +632,8 @@ class Sleeve:
         else:
             surface[..., 0] += 23 * smooth(73, 86, rows) * smooth(178, 112, rows) * smooth(0.5, 0.8, u)
             surface[..., 1] -= 5 * bell(rows, 81, 5.3) * smooth(0.145, 0.002, u)
+            # Roll the lower lip away from the little finger as the hand rises.
+            surface[..., 0] += 33 * bell(rows, 92, 16) * smooth(0.13, 0, u)
 
         border = smooth(OPENING - 0.4, OPENING + 1.5, rows)
         color += border * (0.89 * smooth(0.010, 0.002, np.minimum(u, 1 - u)) + 0.08 * bell(u, 0.024, 0.006))

@@ -127,6 +127,28 @@ def check_sleeve(obj):
         bm.free()
 
 
+def forearm_radii(obj, matrix):
+    # Bone-local Y runs from elbow to wrist. Compare the same skin vertices in both poses.
+    points = np.empty((len(obj.data.vertices), 3), "f")
+    obj.data.vertices.foreach_get("co", points.ravel())
+    local = np.asarray(matrix.inverted() @ obj.matrix_world)
+    x, y, z = (points @ local[:3, :3].T + local[:3, 3]).T
+    return y, np.hypot(x, z)
+
+
+def check_forearms(frame, arm):
+    graph = bpy.context.evaluated_depsgraph_get()
+    for side in ("L", "R"):
+        obj = bpy.data.objects["Neck to wrist · " + side]
+        bone = arm.pose.bones["Forearm." + side]
+        y, rest = forearm_radii(obj, arm.matrix_world @ bone.bone.matrix_local)
+        _, posed = forearm_radii(obj.evaluated_get(graph), arm.matrix_world @ bone.matrix)
+        # Exclude the bending joints at either end of the shaft.
+        middle = np.flatnonzero((y > 0.25 * bone.length) & (y < 0.75 * bone.length))
+        if np.any(posed[middle] < 0.95 * rest[middle]):
+            raise ValueError(f"Frame {frame}: {bone.name} collapses under twist")
+
+
 def check_profiles(scene, arm):
     # A front view can hide the corner of a smile cutting through the cheek.
     pair = (bpy.data.objects["Head"], bpy.data.objects["Smile"])
@@ -194,6 +216,7 @@ def verify(scene):
     frames = range(scene.frame_start, scene.frame_end + 1) if "--all" in sys.argv else sorted(keyframes)
     for frame in frames:
         check(frame, pairs, arm)
+        check_forearms(frame, arm)
         if frame % 50 == 0:
             print(f"Checked frame {frame}", flush=True)
     print(f"Checked {len(frames)} poses")

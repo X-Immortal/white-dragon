@@ -7,7 +7,7 @@ import numpy as np
 import rigging
 import silver
 import studio
-from pose import PIN_SHIFT
+from pose import PIN_SHIFT, TWIST_STEPS
 
 import hair
 import tail
@@ -318,6 +318,15 @@ def skin_weights(group, points, hand_edges=None):
     if group in {"Back hair", "Underlayer"}:
         return long_hair(group, x, y, z)
     weights = binding.weights(group, points, hand_edges)
+    if group == "Arms":
+        # Interpolate between neighbouring turns. Keep the elbow and wrist blends intact.
+        side = "L" if x.mean() > 0 else "R"
+        radius = weights["Radius." + side]
+        shaft = weights["Forearm." + side] + radius
+        turn = TWIST_STEPS * np.divide(radius, shaft, out=np.zeros_like(shaft), where=shaft > 0)
+        joints = ["Forearm", *(f"Twist.{i}" for i in range(1, TWIST_STEPS)), "Radius"]
+        for i, joint in enumerate(joints):
+            weights[joint + "." + side] = shaft * np.maximum(0, 1 - abs(turn - i))
     if group == "Fringe":
         # Slide the tips over the collar while keeping the roots on the head.
         contact = 0.73 * smooth(759, 953, y) * smooth(50, 140, z)
