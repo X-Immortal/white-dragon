@@ -628,13 +628,24 @@ class Sleeve:
         self.turnbacks(surface, color, u)
         rows = np.arange(len(surface))[:, None]
         if self.side == "R":
+            inside = smooth(0.49, 0.76, u) * smooth(0.988, 0.86, u) * bell(rows, 42, 16)
+            edge = smooth(0.65, 0.93, u) * smooth(40, 56, rows) * smooth(75, 59, rows)
+            surface[..., 0] += 6 * inside + 6 * edge
+            # The lower folds pass in front of the moving tail.
+            surface[..., 2] += 8 * bell(rows, 125, 36) - 8 * inside
             surface[..., 0] += 34 * smooth(77, 156, rows) * smooth(0.47, 0.74, u)
         else:
+            inside = bell(rows, 32, 16) * smooth(0.5, 0.74, u) * smooth(0.94, 0.826, u)
+            edge = smooth(46, 60, rows) * smooth(82, 66, rows) * smooth(0.54, 0.810, u)
+            surface[..., 0] += 4.5 * inside + 13 * edge
             surface[..., 0] += 23 * smooth(73, 86, rows) * smooth(178, 112, rows) * smooth(0.5, 0.8, u)
             surface[..., 1] -= 5 * bell(rows, 81, 5.3) * smooth(0.145, 0.002, u)
             # Roll the lower lip away from the little finger as the hand rises.
             surface[..., 0] += 33 * bell(rows, 92, 16) * smooth(0.13, 0, u)
 
+        # Keep the hanging folds close to the elbow above the flared hem.
+        gather = smooth(48, 89, rows) * smooth(214, 128, rows)
+        surface[..., 0] -= 0.31 * gather * np.maximum(surface[..., 0] - 95, 0)
         border = smooth(OPENING - 0.4, OPENING + 1.5, rows)
         color += border * (0.89 * smooth(0.010, 0.002, np.minimum(u, 1 - u)) + 0.08 * bell(u, 0.024, 0.006))
         weights = {"Arm": arm, "Cuff": cuff, "Sleeve": 1 - arm - cuff - train, "Train": train}

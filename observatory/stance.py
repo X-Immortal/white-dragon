@@ -44,7 +44,7 @@ def fit_arm(drawing, group):
     return drawing + shift * np.column_stack((side, -np.ones_like(side), np.ones_like(side)))
 
 
-def drape(points):
+def drape(points, *, pendants=False):
     # The same displacement field carries the cut edge of the skirt, its
     # piping, the garter and the exposed leg. Positive X faces the lifted palm.
     x, h, z = points.T
@@ -53,6 +53,10 @@ def drape(points):
     front = smooth(-165, 145, x)
     foot = smooth(460, 137, h)
     angle = np.deg2rad((front * 6 - 6) * foot - 2.4 * waist)
+    if pendants:
+        # The outer tassels hang forward over the skirt, clear of the wrists.
+        fall = smooth(930, 868, h) * smooth(72, 119, abs(x))
+        angle -= np.sign(x) * np.deg2rad(7) * fall
     cx = (front * 111 - 61) * foot
     cz = (front * 120 + 2) * foot
     dx = (x - cx) * (cos(angle) - 1) + (z - cz) * sin(angle)
@@ -80,6 +84,6 @@ def settle(scene):
         elif group in LOWER_BODY:
             drawing = studio.vertices(ob)
             drawing[:, 1] = GROUND - drawing[:, 1]
-            posed = drape(drawing * MM) / MM
+            posed = drape(drawing * MM, pendants=group == "Girdle pendants") / MM
             posed[:, 1] = GROUND - posed[:, 1]
             set_points(ob, posed)

@@ -194,6 +194,7 @@ def verify(scene):
             [o for o in hands if o.vertex_groups.get("Wrist.R")],
         ),
         *product(hands + bracelets, hair + objects("Face", "Torso", "Bodice embroidery") + skirt),
+        *product(objects("Arms"), skirt + objects("Sash", "Girdle pendants")),
         *product(sleeves, objects("Arms", "Hands", "Silk", "Torso", "Sash") + skirt),
         *product(sleeves, bracelets + pendants),
         *product(hands + bracelets, pendants),

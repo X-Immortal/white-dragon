@@ -156,11 +156,11 @@ def rest_hand(f, t):
     pose_arm(
         f,
         "R",
-        rot(y=2.8 - 2 * shift, z=2.2 + shift),
-        [-87 - 5 * shift, -175, 1 - 6 * shift],
-        [-17 - out, -184, 74 + forward],
-        [-21 + 0.52 * out, -100, 23 + 0.7 * forward],
-        [81, 0, -61 + turn],
+        rot(y=5 - 2 * shift, z=5.5 + shift),
+        [-53 - 1.5 * shift, -180, -19 - 2 * shift],
+        [-34 - 0.4 * out - 6 * offer, -184, 48 + 0.25 * forward],
+        [-12 + 0.14 * out, -100, 10 + 0.23 * forward],
+        [90, 0, -54 + turn],
         -2 + turn,
     )
     fingers = []
@@ -179,10 +179,10 @@ def lift(f, t):
     # the elbow, so the forearm follows an arc of constant length.
     yaw, shrug, x, forward, dx, dy, dz = curve(
         t,
-        (0, -4, -3, 72, 1, 39, -174, 101),
-        (0.74, -3, -3.5, 73, -4, 40, -175, 96),
-        (1.38, -5, -3, 74, 4, 27, -168, 113),
-        (1.72, -8, -2, 69, 26, 24, -129, 157),
+        (0, -5, -6, 46, -7, 14, -184, 89),
+        (0.74, -4.5, -6.5, 46, -8, 15, -184, 87),
+        (1.38, -5, -5.5, 48, -2, 15, -180, 93),
+        (1.72, -8, -3, 58, 24, 22, -135, 151),
         (1.96, -11, -2, 64, 52, 7, -64, 184),
         (2.12, -12, -1, 64, 67, -13, -12, 197),
         (2.51, -10, 2, 71, 80, -59, 111, 148),
@@ -203,16 +203,16 @@ def lift(f, t):
         (8.32, -11, 1, 57, 89, 29, 132, 145),
         (8.67, -10, -1, 66, 71, 37, 59, 186),
         (9.04, -9, -2, 59, 45, 24, -59, 187),
-        (9.31, -7, -3, 67, 14, 29, -149, 146),
-        (9.64, -3.5, -3.5, 73, -3, 40, -177, 98),
-        (10, -4, -3, 72, 1, 39, -174, 101),
+        (9.31, -7, -4, 54, 12, 22, -153, 133),
+        (9.64, -4.5, -6.5, 46, -7, 15, -184, 85),
+        (10, -5, -6, 46, -7, 14, -184, 89),
     )
     palm = curve(
         t,
-        (0, 34, -98, 30, -81, -3, -59),
-        (0.88, 37, -99, 25, -79, 0, -61),
-        (1.43, 31, -97, 31, -80, -1, -60),
-        (1.70, 20, -79, 51, -88, -3, -43),
+        (0, 5, -100, 18, -85, 0, -67),
+        (0.88, 6, -100, 17, -85, 0, -68),
+        (1.43, 5, -98, 18, -86, 0, -65),
+        (1.70, 10, -79, 45, -91, -3, -39),
         (1.93, -19, -45, 82, -87, -7, -52),
         (2.24, -61, 18, 74, -81, -24, -58),
         (2.60, -71, 83, 17, -76, -32, -58),
@@ -233,9 +233,9 @@ def lift(f, t):
         (8.41, 61, 2, 76, -37, 87, 4),
         (8.68, 33, 6, 94, -85, 49, -18),
         (9.03, 26, -28, 94, -75, 39, 10),
-        (9.32, 19, -78, 58, -90, 5, -27),
-        (9.71, 38, -99, 23, -79, 1, -63),
-        (10, 34, -98, 30, -81, -3, -59),
+        (9.32, 12, -78, 49, -90, 5, -27),
+        (9.71, 6, -100, 17, -85, 0, -66),
+        (10, 5, -100, 18, -85, 0, -67),
     )
     roll = curve(
         t,
@@ -415,9 +415,9 @@ def arrange(frames, joints):
                 -0.022 * drag[0] + 1.1 * np.sin(t * 1.7) + 5.5 * release,
             )
             if side == "R":
-                fall = rot(x=8.5, z=-4) @ fall
+                fall = rot(x=10.8, z=-9.5) @ fall
             else:
-                fall = rot(x=6 * release, y=9 * release, z=7.8 * release) @ fall
+                fall = rot(x=8.4 * release, y=12 * release, z=10.5 * release) @ fall
             f["Sleeve." + side] = upper.T @ fall
             # Each opening follows the forearm from its own cutting angle.
             # Keep the silk independent of pronation at the wrist.
@@ -427,9 +427,11 @@ def arrange(frames, joints):
             f["Cuff." + side] = lower.T @ swing(guide, direction)
             if side == "L":
                 flexion = -unit(upper @ UPPER) @ unit(direction)
-                f["Fold.L"] = rot(13.1 * smooth(0.31, 0.62, flexion))
+                # Gather the inner panel as the arm returns alongside the waist.
+                f["Cuff.L"] = f["Cuff.L"] @ rot(z=4.5 * release)
+                f["Fold.L"] = rot(13.1 * smooth(0.31, 0.62, flexion), z=-8 * release)
             f["Train." + side] = rot(
                 -2.6 * release + 0.017 * drag[2] + 0.72 * np.sin(1.8 * t - 0.52),
                 1.25 * np.sin(1.6 * t),
-                -0.028 * drag[0] + 1.8 * np.sin(1.95 * t - 1.1) - 7 * release,
+                -0.028 * drag[0] + 1.8 * np.sin(1.95 * t - 1.1) + (4 if side == "R" else -9 * release),
             )
