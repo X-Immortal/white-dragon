@@ -138,7 +138,7 @@ class Sleeve:
         brocade(model, points if self.side == "L" else points[:, ::-1], 143)
         # Fit the six ribbons in a tangent frame, then let their undersides
         # follow the silk. A fixed number of quads would stretch at each fold.
-        row, col = (221, 11) if self.side == "L" else (218, 10)
+        row, col = (221, 13) if self.side == "L" else (218, 12)
         patch = points[row - 16 : row + 17, :36]
         ids = np.arange(patch.size // 3).reshape(patch.shape[:2])
         faces = np.stack([ids[:-1, :-1], ids[1:, :-1], ids[1:, 1:], ids[:-1, 1:]], -1).reshape(-1, 4)
@@ -367,121 +367,81 @@ class Sleeve:
         return rows
 
     def fall(self, u):
-        # The low edge of the sleeve scoops up on the outer side. Its two
-        # corners drop at different heights, with a pale lining in between.
+        # Cut around the outside, over the back fold and around the lining.
+        # The trailing corner hangs lower than the embroidered front lip.
         left = self.side == "L"
-        d = np.linspace(0, 1, 155)[:, None]
-        hem = 856 - 152 * bell(u, 0.19, 0.184) + 44 * sin(2 * pi * u - 0.6) + 18 * cos(4 * pi * u + 0.4)
-        hem += 3 * smooth(0.58, 0.97, u) - (0 if left else 51)
-        depth = 213 + (hem - 213) * d
-        # From the outside lip, around the whole bag, to the inside lip.
-        # The fabric grows wider below the hip and turns back at the hem.
+        length = np.linspace(0, 1, 155)[:, None]
+        hem = 851 - 116 * bell(u, 0.17, 0.207) + 21 * sin(2 * pi * u - 0.6) + 11 * cos(4 * pi * u + 0.4)
+        hem += 5 * smooth(0.58, 0.97, u) - (0 if left else 43)
+        depth = 213 + (hem - 213) * length
         section = [
-            (0.085, 1),
-            (0.66, 0.92),
-            (0.958, 0.726),
-            (1, 0.458),
-            (0.92, 0.181),
-            (0.65, 0.039),
-            (0.31, 0.01),
-            (0.085, 0.156),
-            (0, 0.407),
-            (0.073, 0.617),
-            (0.41, 0.76),
+            (0.10, 1),
+            (0.726, 0.94),
+            (0.97, 0.73),
+            (1, 0.45),
+            (0.92, 0.19),
+            (0.69, 0.05),
+            (0.35, 0.01),
+            (0.09, 0.15),
+            (0, 0.39),
+            (0.08, 0.58),
+            (0.36, 0.71),
         ]
         x, z = np.moveaxis(spline(section, u), -1, 0)
-        lo, hi, back, front = np.moveaxis(
-            profile(
-                [
-                    (213, -59, 111, -18, 158),
-                    (330, -54, 132, 1, 163),
-                    (540, -26, 156, 5, 175),
-                    (738, -4, 221, 8, 188),
-                    (930, 44, 231, -6, 189),
-                ]
-                if left
-                else [
-                    (213, 20, 132, -3, 185),
-                    (330, 23, 146, 1, 174),
-                    (510, 24, 170, 13, 143),
-                    (734, 24, 216, 10, 150),
-                    (930, 33, 232, 18, 160),
-                ],
-                depth,
-            ),
-            -1,
-            0,
-        )
-        x = lo + x * (hi - lo)
-        z = back + z * (front - back)
-        # Soft vertical flutes follow the bias of the long edge. Broad,
-        # staggered return folds gather only along the free part of the rim.
-        grain = 2 * pi * (5.5 * u + 0.25 * d + 0.13 * sin(5 * d + 6 * u))
-        pleat = 12 * sin(grain) + 4.7 * sin(1.9 * grain - d)
-        x += pleat * sin(2 * pi * u) * 0.67
-        z += pleat * cos(2 * pi * u)
-        edge = profile(
+        # Each section gives depth below the elbow, inside, outside, back
+        # and front in mm. The lining slides forward as the skirt widens.
+        cuts = (
             [
-                (156, 45, 58, 6),
-                (220, 35, 38, 12),
-                (271, 86, 11, 11),
-                (283, 91, 13, 22),
-                (310, 52, 19, 29),
-                (355, -6, 63, 0),
-                (372, -11, 71, -9),
-                (394, 24, 37, 11),
-                (446, 89, 7, 21),
-                (468, 78, 16, 39),
-                (552, -12, 75, -4),
-                (578, -19, 82, -13),
-                (619, 29, 47, 3),
-                (668, 87, 19, 11),
-                (690, 77, 22, 29),
-                (765, 29, 70, -4),
-                (845, -14, 57, -9),
-                (940, 40, 108, 2),
+                (213, -62, 39, -15, 130),
+                (290, -67, 19, 10, 138),
+                (390, -68, 11, 39, 152),
+                (508, -56, 19, 55, 161),
+                (656, -36, 44, 71, 173),
+                (756, -10, 61, 91, 187),
+                (895, 35, 96, 112, 205),
             ]
             if left
             else [
-                (170, -31, 43, 3),
-                (232, -24, 54, 15),
-                (292, 59, 26, 8),
-                (315, 75, 15, 15),
-                (338, 60, 21, 25),
-                (408, -17, 57, -4),
-                (436, -24, 64, -11),
-                (456, -8, 66, 2),
-                (531, 82, 9, 14),
-                (554, 75, 12, 27),
-                (659, -8, 61, 6),
-                (706, -13, 51, 7),
-                (810, -12, 68, 4),
-                (940, -3, 56, 9),
-            ],
-            depth,
+                (213, 23, 78, -1, 151),
+                (294, 27, 68, 6, 136),
+                (389, 8, 67, 40, 159),
+                (524, 16, 89, 56, 173),
+                (650, 41, 119, 76, 181),
+                (758, 83, 157, 94, 196),
+                (875, 121, 182, 113, 210),
+            ]
         )
-        drape = smooth(0.185, -0.045, u)
-        under = smooth(0.8, 1, u)
-        x += drape * edge[..., 0] + under * (edge[..., 1] - (24 if left else 0))
-        x += 13 * sin(10 * u + 7 * d) * smooth(0.43, 0.12, u)
-        x += 8 * sin(5 * u + 4 * d) * smooth(0.57, 0.92, u)
-        if not left:
-            x += 44 * smooth(460, 290, depth)
-            z -= 51 * smooth(0.57, 0.995, u) * smooth(446, 251, depth)
-            z -= 32 * smooth(0.36, 0, u) * smooth(417, 235, depth)
-            x -= 11 * smooth(0.67, 0.97, u)
-        z += 20 * bell(u, 0.085, 0.065) * sin(6.7 * d + 1.4)
-        z += drape * edge[..., 2] + 9 * sin(6 * pi * u + 3 * d) * smooth(0.12, 0.01, u)
-        y = -depth + 8 * sin(7 * d + 18 * u) * (under + drape)
-        # The bias pulls the lip over itself on the short side of each
-        # turn, exposing the underside along the oblique fall of the silk.
-        turns = (279, 449, 673) if left else (318, 537)
-        for level in turns:
-            q = depth - level - 282 * u
-            turn = bell(q, 0, 39) * smooth(0.145, -0.023, u)
-            x += 19 * turn
-            y += 25 * turn
-            z += 24 * turn * (1 - (1.8 if left else 1.15) * smooth(0.0, 0.089, u))
+        inside, outside, back, front = np.moveaxis(profile(cuts, depth), -1, 0)
+        x = inside + x * (outside - inside)
+        z = back + z * (front - back)
+
+        # Offset the two edges where they open around the wrist.
+        wrist = smooth(356, 211, depth)
+        outer = smooth(0.21, 0, u)
+        inner = smooth(0.79, 1, u)
+        grain = 2 * pi * (5.5 * u + 0.25 * length + 0.13 * sin(5 * length + 6 * u))
+        pleat = 7 * sin(grain) + 3 * sin(1.9 * grain - length)
+        x += pleat * sin(2 * pi * u) * 0.63
+        z += pleat * cos(2 * pi * u) * smooth(1, 0.84, u)
+        spread = smooth(309, 515, depth)
+        turn = 2 * pi * (1.53 * length + (0.06 if left else -0.19))
+        x += outer * ((19 - 16 * spread) * sin(turn) + 6 * wrist)
+        x += inner * (13 - 11 * sin(turn - 0.4))
+        z += outer * (11 * cos(turn + 0.26) + 5 * sin(8 * u))
+        z -= inner * (14 * wrist + 7 * cos(turn - 0.56))
+        y = -depth + 7 * sin(turn + 12 * u) * (outer + inner)
+
+        # Let the two edges spread below the hand. Soften the folds at
+        # the silver border so the embroidered corner keeps its weight.
+        lip = smooth(0.28, -0.02, u)
+        lining = np.maximum(0, (u - 0.82) / 0.18) ** 2
+        crease = 2 * pi * ((depth - 314) / 157 - 0.73 * u - (0 if left else 0.25))
+        ripple = spread * smooth(1.045, 0.77, length)
+        x -= spread * (42 * lip + (74 if left else 56) * lining)
+        x += ripple * (20 * sin(crease) * lip + 9 * cos(crease) * lining)
+        z += spread * (59 * smooth(0.334, 0.024, u) + (61 if left else 53) * smooth(0.733, 1.103, u))
+        z += ripple * 10 * (cos(crease) * outer - 0.5 * sin(crease) * inner)
+        y += ripple * 9 * (sin(crease) * outer + cos(crease) * inner)
         return xyz(x, y, z)
 
     def pleats(self, t, u):
@@ -542,23 +502,24 @@ class Sleeve:
         )
         dx, dz = np.moveaxis(profile(corners, i - 0.35 * sin(20 * u)), -1, 0)
         lap = smooth(0.145, 0.002, u)
-        x += dx * lap * (0.92 if left else 0.8)
-        z += dz * lap + 29 * bell(i, 81, 4.8) * smooth(0.1, -0.02, u)
+        x += dx * lap * (0.53 if left else 0.37)
+        z += dz * lap + 20 * bell(i, 81, 4.8) * smooth(0.1, -0.02, u)
         # Stagger the inner half of the bell in depth and height.
         inner = smooth(0.79, 1, u)
         if left:
-            x -= (66 * bell(i, 88, 6.5) + 44 * bell(i, 124, 13) - 32 * bell(i, 108, 9)) * inner
+            x -= 33 * bell(i, 88, 6.5) * inner
             edge = bell(i, 82.8, 4.4) * smooth(0.14, -0.04, u)
             z -= 23 * bell(i, 79, 6.4) * smooth(0.19, 0.01, u)
-            x += 17 * edge
-            z -= 17 * edge
-            y += 12 * edge
+            x += 10 * edge
+            z -= 12 * edge
+            y += 7 * edge
             x -= 23 * bell(i, 85, 6) * smooth(0.89, 1.0, u)
         else:
-            x -= (26 * bell(i, 96, 14) + 33 * bell(i, 167, 24)) * inner
+            x -= 16 * bell(i, 96, 14) * inner
             z += 5 * bell(i, 86, 11) * inner
-            x += 22 * bell(i, 96, 12) * smooth(0.31, -0.05, u)
-            z -= 26 * bell(i, 137, 31) * inner
+            x += 14 * bell(i, 96, 12) * smooth(0.31, -0.05, u)
+            z -= 14 * bell(i, 103, 27) * inner
+            z -= 17 * bell(i, 105, 20) * bell(u, 0.80, 0.117)
         # Thin the shadows toward the free end of each diagonal. The long
         # folds start at different points along the opening, leaving light
         # planes between them.
@@ -578,7 +539,9 @@ class Sleeve:
             vein = strength * wave
             recess = bell(delta, 0, 0.58)
             relief = bell(delta, 1.26, 1.44)
-            volume = (6 * relief - 5.6 * recess) * vein
+            volume = (5 * relief - 4.2 * recess) * vein
+            volume *= 1 - 0.83 * smooth(187, 213, i) * smooth(0.22, 0.12, u)
+            volume *= 1 - smooth(102, 124, i) * smooth(0.84, 0.97, u)
             x += sin(2 * pi * u) * volume
             z += cos(2 * pi * u) * volume
             color += (0.45 * recess - 0.11 * relief) * vein
@@ -596,27 +559,11 @@ class Sleeve:
             z += gather * (8 * bell(along, -3.4, 5.1) - 3 * bell(along, 0.003, 2.2))
 
     def drape(self, surface, color, rows, u):
-        # Gather the width below the elbow into the vertical pleats.
-        # The outer lip hangs forward, the return fold clears the skirt.
+        # Pinch the elbow folds towards the wrist.
         x, _, z = np.moveaxis(surface, -1, 0)
-        left = self.side == "L"
-        gather = smooth(48, 89, rows) * smooth(214, 128, rows)
-        x -= 0.31 * gather * np.maximum(x - 95, 0)
-        fall = smooth(56, 142, rows)
-        back = smooth(0.29, 0.58, u) * smooth(1, 0.81, u)
-        x -= fall * (0.37 * x + (24 if left else 4))
-        x += smooth(110, 225, rows) * (30 if left else 21) * back
-        x += smooth(186, 244, rows) * (13 if left else 23)
-        x -= (27 if left else 28) * bell(rows, 107, 37) * smooth(14, 107, x)
-        z -= fall * 0.32 * (z - 76)
-        if left:
-            z += 39 * smooth(116, 232, rows)
-        else:
-            # Let the free sleeve fall behind the wrist and in front of the tail.
-            z += 22 * smooth(110, 236, rows)
-            x -= 28 * bell(rows, 116, 39)
-            z -= 14 * bell(rows, 104, 32)
-            x += 16 * smooth(194, 241, rows) * smooth(0.165, 0.01, u)
+        taper = smooth(45, 88, rows) * smooth(122, 84, rows)
+        x -= 0.25 * taper * np.maximum(x - 33, 0)
+        z -= 0.10 * taper * (z - 55)
         lining = smooth(0.72, 0.91, u)
         color += smooth(54, 92, rows) * (0.12 * lining + 0.16 * bell(u, 0.94, 0.027))
 
@@ -713,7 +660,7 @@ class Sleeve:
         for _ in range(34):
             surface[74:115] = 0.25 * (surface[73:114] + 2 * surface[74:115] + surface[75:116])
         arm, cuff = (np.pad(w, ((0, len(body)), (0, 0))) for w in (arm, cuff))
-        train = smooth(290, 538, -surface[..., 1])
+        train = smooth(155, 356, -surface[..., 1])
         train = np.minimum(train, 1 - arm - cuff)
         front = smooth(0.34, 0.10, u) + smooth(0.64, 0.95, u)
         dye += 0.08 * smooth(3, 5, t) * smooth(7, 6, t) * front
@@ -734,15 +681,15 @@ class Sleeve:
             surface[..., 0] += 6 * inside + 6 * edge
             # The lower folds pass in front of the moving tail.
             surface[..., 2] += 8 * bell(rows, 125, 36) - 8 * inside
-            surface[..., 0] += 34 * smooth(77, 156, rows) * smooth(0.47, 0.74, u)
+            surface[..., 0] += 14 * bell(rows, 84, 15) * smooth(0.47, 0.74, u)
         else:
             inside = bell(rows, 32, 16) * smooth(0.5, 0.74, u) * smooth(0.94, 0.826, u)
             edge = smooth(46, 60, rows) * smooth(82, 66, rows) * smooth(0.54, 0.810, u)
             surface[..., 0] += 4.5 * inside + 13 * edge
-            surface[..., 0] += 23 * smooth(73, 86, rows) * smooth(178, 112, rows) * smooth(0.5, 0.8, u)
+            surface[..., 0] += 17 * smooth(73, 86, rows) * smooth(120, 90, rows) * smooth(0.5, 0.8, u)
             surface[..., 1] -= 5 * bell(rows, 81, 5.3) * smooth(0.145, 0.002, u)
             # Roll the lower lip away from the little finger as the hand rises.
-            surface[..., 0] += 33 * bell(rows, 92, 16) * smooth(0.13, 0, u)
+            surface[..., 0] += 16 * bell(rows, 92, 16) * smooth(0.13, 0, u)
 
         self.drape(surface, color, rows, u)
         border = smooth(OPENING - 0.4, OPENING + 1.5, rows)

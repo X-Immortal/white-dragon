@@ -82,15 +82,20 @@ def add_controls(joints):
             if not name.endswith("." + side):
                 continue
             part = name.split(".")[0]
-            if part in {"Sleeve", "Train"}:
-                j.head += elbow
-                j.tip += elbow
             if part in DIGITS or part == "Wrist":
                 j.head += wrist
                 j.tip += wrist
             if part in {"Charm", "CharmSilk"}:
                 j.head += mirror @ BRACELET_SHIFT
                 j.tip += mirror @ BRACELET_SHIFT
+        # Hinge the hem just below the opening, along the back fold on
+        # the side that turns palm up.
+        anchor = [56, -210, -46] if side == "L" else [0, -210, 0]
+        sleeve = joints["Sleeve." + side]
+        train = joints["Train." + side]
+        sleeve.head += elbow
+        sleeve.tip = train.head = sleeve.head + np.array(anchor) / MM
+        train.tip += elbow
         pivot = mirror @ (SLEEVE_ORIGIN + CUFF_OFFSET if side == "L" else SLEEVE_ORIGIN)
         joints["Cuff." + side] = Joint("Forearm." + side, pivot, pivot - UP * 144)
     # A pivot below the elbow lets the gathered silk rise and move forward.
@@ -404,9 +409,9 @@ def arrange(frames, joints):
             upper = f["Chest"] @ f["Clavicle." + side] @ f[arm]
             release = 1 - between(t, 1.5, 2.74, 8.28, 9.55) if side == "L" else 0
             fall = rot(
-                -3.4 + 5 * release + 0.014 * drag[2] + 0.6 * np.sin(1.8 * t),
+                -3.4 + 5 * release + 0.011 * drag[2] + 0.23 * np.sin(1.8 * t),
                 0,
-                -0.022 * drag[0] + 1.1 * np.sin(t * 1.7) + 5.5 * release,
+                -0.015 * drag[0] + 0.32 * np.sin(t * 1.7) + 5.5 * release,
             )
             if side == "R":
                 fall = rot(x=10.8, z=-9.5) @ fall
@@ -424,8 +429,12 @@ def arrange(frames, joints):
                 # Gather the inner panel as the arm returns alongside the waist.
                 f["Cuff.L"] = f["Cuff.L"] @ rot(z=4.5 * release)
                 f["Fold.L"] = rot(13.1 * smooth(0.31, 0.62, flexion), z=-8 * release)
+                # Roll the hem clear of the skirt as the palm turns up.
+                pitch, roll, spread = 6.5 - 8.9 * release, 29 * (1 - release), -3.5 - 7.5 * release
+            else:
+                pitch, roll, spread = 0, 0, 8.4
             f["Train." + side] = rot(
-                -2.6 * release + 0.017 * drag[2] + 0.72 * np.sin(1.8 * t - 0.52),
-                1.25 * np.sin(1.6 * t),
-                -0.028 * drag[0] + 1.8 * np.sin(1.95 * t - 1.1) + (9 if side == "R" else -16 * release),
+                pitch + 0.013 * drag[2] + 0.31 * np.sin(1.8 * t - 0.52),
+                roll + 0.6 * np.sin(1.6 * t),
+                spread - 0.017 * drag[0] + 0.48 * np.sin(1.95 * t - 1.1),
             )

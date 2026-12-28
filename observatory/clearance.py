@@ -96,6 +96,13 @@ def check(frame, pairs, arm, armlets=()):
             raise ValueError(f"Frame {frame}: {panel.name} lifts off the arm")
         if not any(silk.tree.find_nearest(p, 0.001)[0] is not None for p in clasp.points):
             raise ValueError(f"Frame {frame}: loose fastening on {panel.name}")
+        # At ease and after settling, at least one fold should hang
+        # within 45 mm of the skirt at knee height.
+        if frame in (82, 579):
+            skirt = surfaces[bpy.data.objects["Open train"]]
+            knee = silk.points[np.abs(silk.points[:, 2] - 0.50) < 0.03]
+            if not any(skirt.tree.find_nearest(p, 0.045)[0] is not None for p in knee):
+                raise ValueError(f"Frame {frame}: {panel.name} flares away from the skirt")
         tassel = arm.pose.bones["Fringe." + side]
         if tassel.tail.z >= tassel.head.z:
             raise ValueError(f"Frame {frame}: {tassel.name} points upwards")
