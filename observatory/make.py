@@ -11,6 +11,7 @@ ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(ROOT / "winter"), str(ROOT / "src")]
 
 import acting
+import balance
 import binding
 import hands
 import head
@@ -235,6 +236,7 @@ def build():
     close_loop(frames)
     rigging.animate(arm, frames)
     tailor(arm)
+    balance.build(scene, arm)
     starlight.light(frames, joints)
     for bone in arm.data.bones:
         if bone.name in {"Nape", "Curl"} or bone.name.startswith(

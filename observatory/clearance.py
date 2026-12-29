@@ -8,6 +8,7 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,8 +64,9 @@ def edge_length(points):
     return np.linalg.norm(points - np.roll(points, 1, axis=0), axis=1).sum()
 
 
-def check(frame, pairs, arm, sleeves=()):
-    bpy.context.scene.frame_set(frame)
+def check(frame, pairs, arm, sleeves=(), *, posture=None):
+    if posture is None:
+        bpy.context.scene.frame_set(frame)
     graph = bpy.context.evaluated_depsgraph_get()
     surfaces = {}
     for a, b in pairs:
@@ -80,14 +82,15 @@ def check(frame, pairs, arm, sleeves=()):
             continue
         if a.name == "Open train" and b.users_collection[0].name == "Tail":
             # The first section of the tail emerges through the back of the skirt.
-            root = arm.pose.bones["Root"]
+            root = arm.pose.bones["Hips"]
             matrix = np.asarray(arm.matrix_world @ root.matrix @ root.bone.matrix_local.inverted())
             spine = studio.metric(np.asarray(COIL[:2])[:, :3] * [-1, 1, 1])
             start, end = spine @ matrix[:3, :3].T + matrix[:3, 3]
             centers = surface.points[surface.faces[[i for i, _ in hits]]].mean(axis=1)
             if np.all(np.linalg.norm(centers - start, axis=1) < np.linalg.norm(end - start)):
                 continue
-        raise ValueError(f"Frame {frame}: {a.name} touches {b.name}")
+        label = posture or f"Frame {frame}"
+        raise ValueError(f"{label}: {a.name} touches {b.name}")
 
     # The lip must stay close to the arm all the way around, even as
     # the shoulder rolls. The back of the clasp rests on the satin.
@@ -212,6 +215,86 @@ def check_profiles(scene, arm):
         camera.matrix_world = original
 
 
+def check_footwork(arm):
+    """Pose the lower controls independently of the baked hand performance."""
+    pose = arm.pose.bones
+    shoes = objects("Shoes")
+    legs = objects("Legs")
+    wrap = bpy.data.objects["Open train"]
+    pairs = [
+        (wrap, wrap),
+        *((leg, leg) for leg in legs),
+        *product(legs, objects("Silk", "Torso")),
+        *product(objects("Back hair", "Underlayer"), objects("Tail")),
+        *product(
+            objects("Skirt"),
+            legs + shoes + objects("Shoe ornaments", "Anklets", "Garter", "Girdle pendants"),
+        ),
+    ]
+    for ob in legs + objects("Skirt", "Hem knots"):
+        if any(len(v.groups) > 4 for v in ob.data.vertices):
+            raise ValueError(f"{ob.name}: more than four weights per vertex")
+
+    def place(name, offset, angles):
+        bone = pose[name]
+        axes = bone.bone.matrix_local.to_3x3()
+        rotation = Euler(np.radians(angles)).to_matrix()
+        location = axes.inverted() @ Vector(offset) * 0.001
+        bone.matrix_basis = Matrix.Translation(location) @ (axes.inverted() @ rotation @ axes).to_4x4()
+
+    controls = ("Hips", "Spine", "Chest", "FootIK.L", "FootIK.R", "ToeRoll.R")
+    original = {name: pose[name].matrix_basis.copy() for name in controls}
+    try:
+        for name, shift, tilt, foot, roll in (
+            ("Bow", (10, 63, -76), (11, 0, 2), None, 0),
+            ("Crouch", (0, 73, -130), (5, 0, 1), None, 0),
+            ("Heel rise", (32, -63, -34), (0, 3, 1), None, 18),
+            ("Right step", (30, -73, -34), (2, 4, 11), ("R", (-16, -243, 34), (11, 0, -13)), 0),
+            ("Left step", (-38, -73, -54), (3, -3, -9), ("L", (16, -140, 37), (5, 0, 8)), 0),
+            ("Turn", (25, -48, -24), (0, 0, 21), ("R", (8, -70, 5), (0, 0, 39)), 0),
+        ):
+            for control in controls:
+                pose[control].matrix_basis = Matrix.Identity(4)
+            place("Hips", shift, tilt)
+            if name == "Bow":
+                place("Spine", (0, 0, 0), (18, -6, 5))
+                place("Chest", (0, 0, 0), (12, 2, 2))
+            elif name == "Turn":
+                place("Spine", (0, 0, 0), (0, -4, 16))
+                place("Chest", (0, 0, 0), (2, 0, 14))
+            if foot:
+                side, position, turn = foot
+                place("FootIK." + side, position, turn)
+            pose["ToeRoll.R"].rotation_euler.x = np.radians(roll)
+            bpy.context.view_layer.update()
+            graph = bpy.context.evaluated_depsgraph_get()
+            for side in ("L", "R"):
+                ankle = pose["Foot." + side].head
+                if (ankle - pose["AnkleTarget." + side].head).length > 0.0002:
+                    raise ValueError(f"{name}: {side} ankle missed its target")
+                hip = pose["Thigh." + side].head
+                bend = pose["Shin." + side].head - hip
+                axis = (ankle - hip).normalized()
+                if (bend - axis * bend.dot(axis)).dot(pose["KneePole." + side].head - hip) <= 0:
+                    raise ValueError(f"{name}: {side} knee bent away from its pole")
+            for shoe in shoes:
+                if not shoe.name.startswith(("Heel", "Outsole")):
+                    continue
+                floor = Surface(shoe, graph).points[:, 2].min()
+                side = shoe.parent_bone[-1]
+                raised = (foot and side == foot[0]) or (
+                    roll and side == "R" and shoe.name.startswith("Heel")
+                )
+                if (raised and floor < 0.002) or (not raised and abs(floor) > 0.0005):
+                    raise ValueError(f"{name}: {shoe.name} is {floor * 1000:.2f} mm from floor")
+            check(82, pairs, arm, posture=name)
+            print(f"Checked {name}", flush=True)
+    finally:
+        for control, matrix in original.items():
+            pose[control].matrix_basis = matrix
+        bpy.context.view_layer.update()
+
+
 def verify(scene):
     sleeves = objects("Sleeves", "Sleeve knots")
     panels = [o for o in sleeves if o.name.startswith("Water sleeve.")]
@@ -253,11 +336,12 @@ def verify(scene):
         *((head, o) for o in [*lashes, bpy.data.objects["Smile"]]),
         *product(ribbons, hair),
         *product(objects("Parting"), objects("Horns")),
-        *product(skirt + sleeves, objects("Tail")),
+        *product(skirt + sleeves + objects("Back hair", "Underlayer"), objects("Tail")),
         *product(objects("Wings"), sleeves + objects("Arms", "Hands", "Tail")),
         *product(locks, sleeves + objects("Arms", "Wings", "Silk")),
     ]
     arm = next(o for o in scene.objects if o.type == "ARMATURE")
+    check_footwork(arm)
     check_profiles(scene, arm)
     keyframes = {scene.frame_start, scene.frame_end, *(marker.frame for marker in scene.timeline_markers)}
     frames = range(scene.frame_start, scene.frame_end + 1) if "--all" in sys.argv else sorted(keyframes)

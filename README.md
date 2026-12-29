@@ -16,6 +16,10 @@
 
 打开 Blender 工程，默认看到第 82 帧的全身站姿。第 201 帧是思索，第 329 帧是托星，第 481 帧是吹气，第 579 帧袖口落定。按 `F12` 渲染时，合成器会水平翻转画面，让角色朝向左侧的对话区。
 
+要摆全身姿势，在大纲视图选中骨架 `White Dragon · Performance`，切到姿态模式，打开视口的叠加显示。移动 `Hips` 调整重心，依次旋转 `Spine`、`Chest` 和 `Neck` 调整腰、胸和颈部的朝向。龙尾随骨盆移动，双翼随胸部转动。
+
+`Foot controls` 集合中的 `FootIK` 控制落脚点，`KneePole` 引导膝盖朝向。绕局部 X 轴正向旋转 `ToeRoll`，鞋跟先抬起，支点从前脚掌移到鞋尖。`Skirt` 集合中的 `Drape` 随膝盖移动，`Hem` 随鞋在地面上移动，`TrainBack` 控制后裙摆。摆好腿后，可以单独调整这三处布料。
+
 每只广袖由一张连通的网格构成，上端绕臂环收拢，另一圈开放边沿着袖口延伸至下摆。骨架的 `Sleeves` 集合中，`Cuff` 控制袖口，`Sleeve` 控制肘下垂褶，`Train` 控制下摆。后缀 `.L` 对应角色的左手，`.R` 对应右手。左手抬起时，袖口沿前臂向肘部回滑，`Fold.L` 撑开肘弯内侧的布料，`Gather.L` 带起下摆，`Pleat.L` 收拢肘后的余量。右袖口顺着前臂向下展开，垂褶落在手腕后方。
 
 ## 动画短片《初雪》
@@ -107,7 +111,7 @@ node src/movies.cjs
 
 ### 重新生成观星台造型
 
-从 `WhiteDragon.blend` 重建观星台工程时，在[头部脚本](observatory/head.py)中调整脸型、五官、发束和龙角，在[站姿脚本](observatory/stance.py)中调整重心、脚步和手臂长度，在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶。
+从 `WhiteDragon.blend` 重建观星台工程时，在[头部脚本](observatory/head.py)中调整脸型、五官、发束和龙角，在[站姿脚本](observatory/stance.py)中调整重心、脚步和手臂长度，在[全身绑定脚本](observatory/balance.py)中调整脚底支点、腿部关节和裙摆权重，在[衣袖裁片](observatory/wardrobe.py)中调整袖口和垂褶。
 
 [动作脚本](observatory/pose.py)控制肩肘、手指和袖摆的运动，[表情脚本](observatory/attention.py)控制视线、头部和面部动作，[星光脚本](observatory/starlight.py)控制星体在掌心上方的生成、旋转和飘散。
 
@@ -116,7 +120,7 @@ $blender = '..\tools\blender-5.2.5-windows-x64\blender.exe'
 & $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P observatory/make.py
 ```
 
-运行[穿模检查](observatory/clearance.py)时，先检查两片袖身的连通性和开口，再对照第 82 帧的站姿检查袖边长度、抬手时的下摆高度及各标记姿势的穿插。加上 `-- --all` 会逐帧检查衣袖是否自交、手指是否彼此穿插、发束是否穿过耳廓，以及手、衣袖、挂饰、龙角、龙翼和龙尾是否穿过相邻部件。
+[穿模检查](observatory/clearance.py)会摆出弯腰、屈膝、抬跟、左右脚迈步和转身六种姿势，检查鞋底与地面的距离、膝盖朝向、发尾与龙尾的接触，以及裙子与双腿、鞋饰和腰饰的穿插。脚本还会检查两片袖身的连通性和开口，对照第 82 帧的站姿检查袖边长度、抬手时的下摆高度及各标记姿势的穿插。加上 `-- --all` 会逐帧检查衣袖是否自交、手指是否彼此穿插、发束是否穿过耳廓，以及手、衣袖、挂饰、龙角、龙翼和龙尾是否穿过相邻部件。
 
 ```powershell
 & $blender --factory-startup -b --disable-autoexec WhiteDragon-Observatory.blend `
