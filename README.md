@@ -139,6 +139,18 @@ wsl.exe --exec ffmpeg -y -xerror -framerate 60 -start_number 1 -i work/observato
   -movflags +faststart renders/observatory.mp4
 ```
 
+### 生成迈步探身动画
+
+白龙娘转过头，往前走两步，左手轻拢在胸前。她俯身看向下方，抬眼一笑，起身时放下左手。[迈步和探身动作](observatory/footwork.py)沿用观星台工程里的手指和衣袖绑定，[表情与镜头](observatory/approach.py)单独控制视线、眨眼和取景。
+
+```powershell
+& $blender --factory-startup -b --disable-autoexec --python-exit-code 1 -P observatory/approach.py
+```
+
+脚本读取 `WhiteDragon-Observatory.blend`，生成 `work/observatory/WhiteDragon-Approach.blend`。动画长 6.4 秒，共 192 帧。第 34 帧右脚落地，第 50 帧左脚跟上，第 78 帧俯身，第 105 帧抬眼，第 121 帧闭眼笑。命令末尾加 `-a` 可将每帧渲染到 `work/observatory/approach/`。
+
+起步和收步的节奏参考俄亥俄州立大学 ACCAD [Open Motion Project 的 Female 1 Walking](https://accad.osu.edu/research/motion-lab/mocap-system-and-data)（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）。
+
 ### 重新渲染初雪
 
 以下命令在项目根目录运行，使用 Blender 5.2.5 LTS 和 WSL 中的 FFmpeg。第一条 Blender 命令从 `WhiteDragon.blend` 生成 [动画工程](WhiteDragon-Snow.blend)，并将混音写入 `work/first-snow/first-snow.wav`。如果已经在 Blender 里修改过动画，跳过这一步，单独运行 `python winter/soundtrack.py` 即可重建原始混音。

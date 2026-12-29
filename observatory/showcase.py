@@ -16,9 +16,9 @@ from cycles_render import select_device
 NIGHT = (0.012, 0.015, 0.058)
 
 
-def panel(name, corners, material):
+def panel(name, corners, material, *, faces=((0, 1, 2, 3),)):
     mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(corners, [], [(0, 1, 2, 3)])
+    mesh.from_pydata(corners, [], faces)
     mesh.update()
     mesh.materials.append(material)
     obj = bpy.data.objects.new(name, mesh)
