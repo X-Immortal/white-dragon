@@ -9,7 +9,8 @@ import moderngl as gl
 from PIL import Image
 from sound import DURATION, MIX, ROOT, SCORE, Sound
 
-sys.path.extend([str(ROOT / "src"), str(SCORE)])
+sys.path.insert(0, str(ROOT))
+sys.path.append(str(SCORE))
 
 from acting import Acting
 from actor import Actor
@@ -21,13 +22,16 @@ from shots import camera_at, cursor, heat, offscreen
 from stage import Stage
 from whale import Whale
 
+IDLE_GLB = ROOT / "exports" / "WhiteDragon-Idle.glb"
+OUTPUT = ROOT / "work" / "first-light" / "first-light.mp4"
+
 
 class Film:
-    def __init__(self, width=1920, aa=2, ffmpeg=("ffmpeg",)):
+    def __init__(self, width=1920, aa=2, ffmpeg=("ffmpeg",), model: Path = IDLE_GLB):
         self.size = width, width * 9 // 16
         self.ctx = gl.create_standalone_context(require=430)
         self.stage = Stage(self.ctx, self.size, aa)
-        self.actor = Actor(self.ctx, self.stage.scene.size)
+        self.actor = Actor(self.ctx, self.stage.scene.size, model)
         self.letters = Letters(self.ctx, LINES)
         self.lights = Lights(self.ctx)
         self.sound = Sound(ffmpeg)
@@ -86,7 +90,7 @@ def export(args):
             else str(path)
         )
 
-    film = Film(args.width, args.aa, ffmpeg)
+    film = Film(args.width, args.aa, ffmpeg, args.model)
     print("GPU:", film.ctx.info["GL_RENDERER"], flush=True)
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -175,7 +179,8 @@ def export(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--output", type=Path, default=ROOT / "renders" / "first-light.mp4")
+    p.add_argument("--model", type=Path, default=IDLE_GLB, help="animated WhiteDragon-Idle.glb")
+    p.add_argument("--output", type=Path, default=OUTPUT)
     p.add_argument("--wsl", action="store_true", help="run FFmpeg inside WSL")
     p.add_argument("--clean", action="store_true", help="omit dialogue captions")
     p.add_argument("--width", type=int, default=1920)
@@ -186,6 +191,8 @@ if __name__ == "__main__":
     p.add_argument("--end", type=float, default=DURATION)
     p.add_argument("--still", type=float)
     args = p.parse_args()
+    if not args.model.is_file():
+        p.error(f"Cannot read {args.model}. Use --model to select an exported WhiteDragon-Idle.glb.")
     if args.width % 32 or args.width <= 0 or args.fps <= 0:
         p.error("width must be a positive multiple of 32 and fps must be positive")
     if not 0 <= args.start < args.end <= DURATION:

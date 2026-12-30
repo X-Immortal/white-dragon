@@ -6,7 +6,7 @@ import numpy as np
 from acting import ease, hold, pulse, rotation
 from acting import interpolate as mix
 
-from render import camera
+from rendering.graphics import camera
 
 FRAME = np.array([1920, 1080])
 MID = np.array([960.0, 540.0])

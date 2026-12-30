@@ -1,0 +1,2 @@
+src = [".", "legacy/model"]
+line-length = 108

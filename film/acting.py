@@ -6,7 +6,7 @@ from math import cos, exp, radians, sin
 
 import numpy as np
 
-from expression import LID_POSES
+from rendering.character import LID_POSES
 
 D = np.diag([-1, 1, 1])
 

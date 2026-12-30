@@ -5,8 +5,8 @@ import numpy as np
 from acting import ease, key, rotation
 from stage import HERE
 
-from mesh import profile
-from render import rect
+from rendering.geometry import profile
+from rendering.graphics import rect
 
 # From nose to peduncle: dorsal contour, ventral contour and half beam.
 BODY = [

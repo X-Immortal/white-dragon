@@ -7,7 +7,7 @@ import numpy as np
 from acting import ease, hold, key
 from shots import heat
 
-from render import rect
+from rendering.graphics import rect
 
 HERE = Path(__file__).parent
 

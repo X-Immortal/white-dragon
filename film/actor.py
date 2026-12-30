@@ -8,13 +8,12 @@ import moderngl as gl
 import numpy as np
 from acting import Acting
 from skeleton import pose
-from sound import ROOT
 
-from arms import arm as arm_surface
-from export import UNIT
-from mesh import GROUND, smooth
-from render import HERE as SHADERS
-from render import rect
+from rendering import SHADERS
+from rendering.character import GROUND, UNIT
+from rendering.character import arm as arm_surface
+from rendering.geometry import smooth
+from rendering.graphics import rect
 
 HERE = Path(__file__).parent
 OFFSET = GROUND - 600
@@ -122,9 +121,9 @@ def sculpture(filename):
 
 
 class Actor:
-    def __init__(self, ctx, resolution):
+    def __init__(self, ctx, resolution, model: Path):
         self.ctx = ctx
-        self.origins, points, indices, self.expressions = sculpture(ROOT / "WhiteDragon-Idle.glb")
+        self.origins, points, indices, self.expressions = sculpture(model)
         self.deform = np.zeros((max(s.stop for s, _, _ in self.expressions), 3), "f")
         self.surface = ctx.program(
             vertex_shader=(HERE / "actor.vert").read_text(),
