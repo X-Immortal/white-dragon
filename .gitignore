@@ -1,4 +1,7 @@
 # Local exports and render intermediates
+/exports/
+/blender/work/
+/blender/renders/
 /work/
 *.glb
 /WhiteDragon*.html
@@ -10,7 +13,9 @@ zipzippipe-bilibili-1238613841710940181-01.png
 /subtitles/
 /renders/*.srt
 
-# Blender backups and simulation caches
+# Blender projects outside the asset library, backups and simulation caches
+*.blend
+!/blender/*.blend
 *.blend[0-9]*
 *.blend@
 *.blend~
