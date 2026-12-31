@@ -1,12 +1,27 @@
-# 白龙娘
+<h1 align="center">白龙娘</h1>
 
-白龙娘是 ZipZipPipe 笔下的 GPT 拟人角色。这里收录了根据[原设三视图](https://www.bilibili.com/opus/1238613841710940181)制作的 Blender 全身模型、角色动画和两部短片的制作工程。
+<p align="center">
+  <a href="blender/"><img alt="Blender 5.3 工程" src="https://img.shields.io/badge/Blender-5.3-C45720?logo=blender&amp;logoColor=white&amp;labelColor=34375C"></a>
+  <a href="LICENSE"><img alt="程序代码采用 MIT 许可" src="https://img.shields.io/badge/Code-MIT-397994?logo=opensourceinitiative&amp;logoColor=white&amp;labelColor=34375C"></a>
+  <a href="LICENSE-ASSETS"><img alt="原创美术资产采用 CC BY-NC-SA 4.0 许可" src="https://img.shields.io/badge/Art-CC_BY--NC--SA_4.0-7661A6?logo=creativecommons&amp;logoColor=white&amp;labelColor=34375C"></a>
+</p>
+
+<p align="center">
+  基于 ZipZipPipe 的 <a href="https://www.bilibili.com/opus/1238613841710940181">GPT 拟人三视图</a> 制作的三维角色模型与动画。
+</p>
+
+<p align="center">
+  <a href="renders/observatory-gestures.webp">观星台动画</a> ·
+  <a href="#动画短片">动画短片</a> ·
+  <a href="#角色模型">角色模型</a> ·
+  <a href="docs/production.md">制作指南</a>
+</p>
 
 [![观星台上的白龙娘从静立到托腮思索，再到掌心托星。点击查看手势动画。](renders/observatory-poses.png)](renders/observatory-gestures.webp)
 
 **观星台**　她托腮想了想，一翻手，掌心就升起一颗星。她吹散星光，垂下手，广袖还在轻轻晃动。
 
-[看手势动画](renders/observatory-gestures.webp) · [托星剧照](renders/observatory.png) · [观星台工程](blender/WhiteDragon-Observatory.blend)
+[托星剧照](renders/observatory.png) · [观星台工程](blender/WhiteDragon-Observatory.blend)
 
 ## 动画短片
 
